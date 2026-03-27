@@ -52,6 +52,7 @@ async def scrape(request: ScrapeRequest):
     """
     Server-Sent Events stream.
     Each event is a JSON object with a `type` field:
+      • type="keywords"  – list of keywords
       • type="progress"  – ScrapeProgress payload
       • type="result"    – single ExtensionResult (enriched)
       • type="done"      – summary {"total": N}
@@ -81,8 +82,19 @@ async def scrape(request: ScrapeRequest):
                 elif isinstance(item, list):
                     final_results = item
 
-            # 3. Emit enriched results
+            # 3. Emit enriched results one by one
             for ext in final_results:
+                # Skip placeholder results
+                if ext.name.startswith("[No results"):
+                    continue
+
+                # Try to enrich from detail page if missing key data
+                if not ext.wau or not ext.manifest_version:
+                    try:
+                        ext = await scraper_svc._enrich_from_detail(ext)
+                    except Exception as exc:
+                        logger.debug("Enrichment skipped for '%s': %s", ext.name, exc)
+
                 payload = ext.model_dump()
                 payload["goldmine_score"] = ext.goldmine_score()
                 payload["monthly_traffic"] = ext.estimate_monthly_traffic()

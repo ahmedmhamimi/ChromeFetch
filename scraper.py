@@ -10,6 +10,7 @@ Uses Playwright for JS-rendered pages with a BS4 fallback.
 import asyncio
 import re
 import math
+import json
 import logging
 from typing import AsyncGenerator
 from datetime import datetime
@@ -48,7 +49,6 @@ class KeywordService:
                     data = resp.json()
                     suggestions: list[str] = data[1] if len(data) > 1 else []
                     for kw in suggestions:
-                        # ── FIX: skip URL-shaped suggestions ──────────────
                         if not kw:
                             continue
                         if kw.startswith("http://") or kw.startswith("https://"):
@@ -73,51 +73,87 @@ class KeywordService:
 # ─────────────────────────────────────────────────────────────────────────────
 
 STORE_SEARCH = "https://chromewebstore.google.com/search/{query}"
+STORE_DETAIL = "https://chromewebstore.google.com/detail/"
 
 # ── Regex patterns ─────────────────────────────────────────────────────────
-# CWS renders user counts as "400,000+ users" or "1M+ users" or "12,345 users"
+
+# CWS shows user counts like "400,000+ users" or "2,000,000+ users" or "10K+ users"
 _WAU_PATTERN = re.compile(
     r"([\d,]+(?:\.\d+)?)\s*([KkMm])?\+?\s*(?:weekly\s+)?(?:active\s+)?users?",
     re.I,
 )
-_RATING_PATTERN = re.compile(r"([\d.]+)\s*(?:out\s*of\s*5|stars?)", re.I)
-_REVIEW_PATTERN = re.compile(r"([\d,]+)\s*ratings?", re.I)
-_MV_PATTERN = re.compile(r"manifest[\s_]?v?(\d)", re.I)
+_RATING_PATTERN = re.compile(r"(\d+(?:\.\d+)?)\s*(?:out\s*of\s*5|stars?)", re.I)
+# Also match standalone ratings like "4.7" that appear in structured text
+_RATING_SIMPLE = re.compile(r"(?:^|\s)(\d\.\d)\s")
+_REVIEW_PATTERN = re.compile(r"([\d,]+)\s*(?:ratings?|reviews?)", re.I)
+_MV_PATTERN = re.compile(r"manifest[\s_]?v(?:ersion)?\s*(\d)", re.I)
 _DATE_PATTERNS = [
+    re.compile(r"(?:Updated|Modified|Published)\s*:?\s*(\w+ \d{1,2},\s*\d{4})", re.I),
     re.compile(r"(\w+ \d{1,2},\s*\d{4})"),
     re.compile(r"(\d{4}-\d{2}-\d{2})"),
 ]
 
 # Extension IDs are 32-char lowercase strings
-_EXT_ID_PATTERN = re.compile(r"/detail/[^/]+/([a-z]{32})")
+_EXT_ID_PATTERN = re.compile(r"/detail/[^/]*/([a-z]{32})")
+
+# Pattern to match "Average rating X out of 5 stars" which is the CWS accessibility text
+_AVG_RATING_PATTERN = re.compile(
+    r"Average rating\s+([\d.]+)\s+out of\s+5\s+stars?", re.I
+)
+
+# User count patterns specific to CWS card text
+_USERS_COUNT_PATTERN = re.compile(r"([\d,]+)\s*users?", re.I)
 
 
 def _parse_wau(text: str) -> int:
+    """Extract weekly active users count from text."""
+    # Try the full pattern first
     m = _WAU_PATTERN.search(text)
-    if not m:
-        return 0
-    num_str = m.group(1).replace(",", "")
-    multiplier = m.group(2) or ""
-    try:
-        num = float(num_str)
-        if multiplier.upper() == "K":
-            num *= 1_000
-        elif multiplier.upper() == "M":
-            num *= 1_000_000
-        return int(num)
-    except ValueError:
-        return 0
+    if m:
+        num_str = m.group(1).replace(",", "")
+        multiplier = m.group(2) or ""
+        try:
+            num = float(num_str)
+            if multiplier.upper() == "K":
+                num *= 1_000
+            elif multiplier.upper() == "M":
+                num *= 1_000_000
+            return int(num)
+        except ValueError:
+            pass
+
+    # Fallback: look for "N users" or "N+ users"
+    m = _USERS_COUNT_PATTERN.search(text)
+    if m:
+        try:
+            return int(m.group(1).replace(",", ""))
+        except ValueError:
+            pass
+
+    return 0
 
 
 def _parse_rating(text: str) -> float | None:
+    """Extract rating from CWS text."""
+    # Try CWS accessibility text first: "Average rating 4.7 out of 5 stars"
+    m = _AVG_RATING_PATTERN.search(text)
+    if m:
+        try:
+            val = float(m.group(1))
+            return val if 0.0 <= val <= 5.0 else None
+        except ValueError:
+            pass
+
+    # Generic "X out of 5" or "X stars"
     m = _RATING_PATTERN.search(text)
-    if not m:
-        return None
-    try:
-        val = float(m.group(1))
-        return val if 0.0 <= val <= 5.0 else None
-    except ValueError:
-        return None
+    if m:
+        try:
+            val = float(m.group(1))
+            return val if 0.0 <= val <= 5.0 else None
+        except ValueError:
+            pass
+
+    return None
 
 
 def _parse_reviews(text: str) -> int:
@@ -154,8 +190,55 @@ def _is_valid_ext_name(name: str) -> bool:
     noise = {
         "extensions", "themes", "home", "featured", "top rated",
         "new & updated", "sign in", "search", "more", "all", "",
+        "chrome web store", "google chrome", "learn more",
     }
-    return len(name) > 3 and name.lower() not in noise
+    stripped = name.strip().lower()
+    if stripped in noise:
+        return False
+    if len(name.strip()) < 3:
+        return False
+    # Reject if it looks like a full description (too long without being a name)
+    if "Average rating" in name:
+        return False
+    if "out of 5 stars" in name:
+        return False
+    if "Learn more about" in name:
+        return False
+    return True
+
+
+def _clean_extension_name(raw_name: str) -> str:
+    """
+    Clean up an extension name by removing trailing metadata text.
+    CWS card text often looks like:
+      "Extension Name domain.com Featured 4.7 Average rating..."
+    We want just "Extension Name".
+    """
+    name = raw_name.strip()
+
+    # Cut at "Featured" if present
+    for marker in ["Featured", "Average rating", " out of 5", "Learn more",
+                    " stars.", " star.", " users"]:
+        idx = name.find(marker)
+        if idx > 0:
+            name = name[:idx].strip()
+
+    # Remove trailing domain-like text (e.g., "extensionsbox.com")
+    # But only if there's a real name before it
+    parts = name.rsplit(" ", 1)
+    if len(parts) == 2 and re.match(r'^[\w-]+\.\w{2,}/?$', parts[1]):
+        # The last word looks like a domain
+        if len(parts[0]) > 3:
+            name = parts[0]
+
+    # Remove trailing punctuation artifacts
+    name = name.rstrip(" -–—:·|•")
+
+    # Truncate if still too long
+    if len(name) > 100:
+        name = name[:100].rsplit(" ", 1)[0] + "…"
+
+    return name
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -194,14 +277,17 @@ class ExtensionScraperService:
 
     async def _scrape_keyword(self, keyword: str) -> list[ExtensionResult]:
         try:
-            return await self._scrape_with_playwright(keyword)
+            results = await self._scrape_with_playwright(keyword)
+            if results and not results[0].name.startswith("[No results"):
+                return results
         except Exception as exc:
             logger.warning("Playwright failed for '%s': %s – trying BS4", keyword, exc)
-            try:
-                return await self._scrape_with_bs4(keyword)
-            except Exception as exc2:
-                logger.error("BS4 also failed for '%s': %s", keyword, exc2)
-                return []
+
+        try:
+            return await self._scrape_with_bs4(keyword)
+        except Exception as exc2:
+            logger.error("BS4 also failed for '%s': %s", keyword, exc2)
+            return []
 
     # ── Playwright path ────────────────────────────────────────────────────────
 
@@ -224,15 +310,136 @@ class ExtensionScraperService:
                 )
             )
             try:
-                await page.goto(url, wait_until="domcontentloaded", timeout=20_000)
+                await page.goto(url, wait_until="domcontentloaded", timeout=25_000)
                 # Wait for extension cards to render
-                await page.wait_for_timeout(3000)
-                content = await page.content()
+                await page.wait_for_timeout(4000)
+
+                # ── Try to extract structured data directly from DOM ──────
+                results = await self._extract_from_playwright_dom(page, keyword)
+
+                if not results:
+                    # Fallback to HTML parsing
+                    content = await page.content()
+                    results = self._parse_html(content, keyword)
             finally:
                 await browser.close()
 
-        results = self._parse_html(content, keyword)
         return results[: self.RESULTS_PER_KEYWORD]
+
+    async def _extract_from_playwright_dom(self, page, keyword: str) -> list[ExtensionResult]:
+        """
+        Use Playwright's DOM API to extract extension data directly.
+        This is more reliable than parsing HTML text blobs.
+        """
+        results: list[ExtensionResult] = []
+
+        try:
+            # The CWS renders extension items. Let's extract all detail links
+            # and their surrounding context using JS evaluation.
+            items = await page.evaluate("""
+                () => {
+                    const results = [];
+                    // Find all links to extension detail pages
+                    const links = document.querySelectorAll('a[href*="/detail/"]');
+
+                    for (const link of links) {
+                        const href = link.href;
+                        if (!href || !href.includes('/detail/')) continue;
+
+                        // Walk up to find the card container
+                        let card = link;
+                        for (let i = 0; i < 8; i++) {
+                            if (!card.parentElement) break;
+                            card = card.parentElement;
+                            // A card usually has a reasonable height and contains rating text
+                            const text = card.textContent || '';
+                            if ((text.includes('users') || text.includes('rating') || text.includes('stars'))
+                                && card.offsetHeight > 50 && card.offsetHeight < 500) {
+                                break;
+                            }
+                        }
+
+                        // Extract name: try aria-label, then first heading, then first bold/span
+                        let name = link.getAttribute('aria-label') || '';
+
+                        if (!name) {
+                            const heading = link.querySelector('h2, h3, h4, [role="heading"]');
+                            if (heading) name = heading.textContent.trim();
+                        }
+
+                        if (!name) {
+                            // Try first meaningful text node in the link
+                            const spans = link.querySelectorAll('span, div');
+                            for (const sp of spans) {
+                                const t = sp.textContent.trim();
+                                if (t.length > 3 && t.length < 120
+                                    && !t.includes('rating') && !t.includes('users')
+                                    && !t.includes('stars')) {
+                                    name = t;
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (!name) {
+                            // Last resort: first line of link text
+                            const lines = (link.textContent || '').split('\\n').map(l => l.trim()).filter(Boolean);
+                            name = lines[0] || '';
+                        }
+
+                        // Get the full card text for metadata parsing
+                        const cardText = card ? card.textContent : link.textContent;
+
+                        results.push({
+                            name: name.trim(),
+                            href: href.split('?')[0].split('#')[0],
+                            cardText: cardText || '',
+                        });
+                    }
+                    return results;
+                }
+            """)
+
+            seen_urls = set()
+            for item in items:
+                href = item.get("href", "")
+                name = item.get("name", "")
+                card_text = item.get("cardText", "")
+
+                if not href or href in seen_urls:
+                    continue
+                seen_urls.add(href)
+
+                # Clean the name
+                name = _clean_extension_name(name)
+                if not _is_valid_ext_name(name):
+                    continue
+
+                wau = _parse_wau(card_text)
+                rating = _parse_rating(card_text)
+                reviews = _parse_reviews(card_text)
+                manifest = _parse_manifest(card_text)
+                last_updated = _parse_date(card_text)
+
+                ext = ExtensionResult(
+                    name=name,
+                    url=href,
+                    wau=wau,
+                    rating=rating,
+                    review_count=reviews,
+                    manifest_version=manifest,
+                    last_updated=last_updated,
+                    keyword=keyword,
+                )
+                results.append(ext)
+
+                if len(results) >= self.RESULTS_PER_KEYWORD * 2:
+                    break
+
+        except Exception as exc:
+            logger.warning("DOM extraction failed for '%s': %s", keyword, exc)
+
+        return results
 
     # ── BeautifulSoup fallback ─────────────────────────────────────────────────
 
@@ -257,6 +464,49 @@ class ExtensionScraperService:
         results = self._parse_html(html, keyword)
         return results[: self.RESULTS_PER_KEYWORD]
 
+    # ── Fetch detail page for additional metadata ──────────────────────────────
+
+    async def _enrich_from_detail(self, ext: ExtensionResult) -> ExtensionResult:
+        """
+        Visit the extension detail page to get WAU, manifest version, and last_updated
+        if they weren't found on the search results page.
+        """
+        if ext.wau > 0 and ext.manifest_version and ext.last_updated:
+            return ext  # Already have everything
+
+        try:
+            from playwright.async_api import async_playwright
+
+            async with async_playwright() as p:
+                browser = await p.chromium.launch(headless=True)
+                page = await browser.new_page(
+                    user_agent=(
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                        "AppleWebKit/537.36 (KHTML, like Gecko) "
+                        "Chrome/124.0.0.0 Safari/537.36"
+                    )
+                )
+                try:
+                    await page.goto(ext.url, wait_until="domcontentloaded", timeout=15_000)
+                    await page.wait_for_timeout(2000)
+                    content = await page.content()
+                finally:
+                    await browser.close()
+
+            if not ext.wau:
+                ext.wau = _parse_wau(content)
+            if not ext.manifest_version:
+                ext.manifest_version = _parse_manifest(content)
+            if not ext.last_updated:
+                ext.last_updated = _parse_date(content)
+            if not ext.review_count:
+                ext.review_count = _parse_reviews(content)
+
+        except Exception as exc:
+            logger.debug("Detail enrichment failed for '%s': %s", ext.name, exc)
+
+        return ext
+
     # ── HTML parser (shared between Playwright + BS4) ─────────────────────────
 
     def _parse_html(self, html: str, keyword: str) -> list[ExtensionResult]:
@@ -266,12 +516,7 @@ class ExtensionScraperService:
         results: list[ExtensionResult] = []
         seen_urls: set[str] = set()
 
-        # ── Strategy 1: card-level containers ─────────────────────────────
-        # CWS wraps each result in a <div> that contains exactly one /detail/ link.
-        # We walk all elements that contain exactly one detail href and treat each
-        # as a card.  This captures both old and new store layouts.
-
-        # Collect all detail anchors first
+        # Collect all detail anchors
         detail_anchors = soup.find_all("a", href=re.compile(r"/detail/"))
 
         for anchor in detail_anchors:
@@ -287,46 +532,68 @@ class ExtensionScraperService:
             seen_urls.add(href)
 
             # ── Walk UP to the card container ──────────────────────────────
-            # The card element is the smallest ancestor that contains rating/WAU text.
+            card_node = None
             card_text = ""
             node = anchor.parent
-            for _ in range(6):  # max 6 levels up
+            for _ in range(8):  # max 8 levels up
                 if node is None:
                     break
                 t = node.get_text(" ", strip=True)
-                # A real card will have user count text
-                if _WAU_PATTERN.search(t) or _REVIEW_PATTERN.search(t) or _RATING_PATTERN.search(t):
+                if (_WAU_PATTERN.search(t) or _USERS_COUNT_PATTERN.search(t)
+                        or _AVG_RATING_PATTERN.search(t) or _REVIEW_PATTERN.search(t)):
                     card_text = t
+                    card_node = node
                     break
                 node = node.parent
 
-            # If no card container found, fall back to anchor text
+            # If no card container found, use anchor text
             if not card_text:
                 card_text = anchor.get_text(" ", strip=True)
 
             # ── Extract name ───────────────────────────────────────────────
-            # Try: aria-label on the anchor, then h2/h3 inside anchor, then first line
-            name = anchor.get("aria-label", "").strip()
+            name = ""
+
+            # Method 1: aria-label
+            aria = anchor.get("aria-label", "").strip()
+            if aria and len(aria) < 120 and "Average rating" not in aria:
+                name = aria
+
+            # Method 2: heading inside the anchor
             if not name:
-                heading = anchor.find(["h2", "h3", "h4", "span"])
+                heading = anchor.find(["h2", "h3", "h4"])
                 if heading:
                     name = heading.get_text(strip=True)
+
+            # Method 3: first span/div child with reasonable text
+            if not name:
+                for child in anchor.find_all(["span", "div"], recursive=True):
+                    t = child.get_text(strip=True)
+                    if (t and 3 < len(t) < 100
+                            and "rating" not in t.lower()
+                            and "users" not in t.lower()
+                            and "stars" not in t.lower()
+                            and "Average" not in t
+                            and "Learn more" not in t):
+                        name = t
+                        break
+
+            # Method 4: first line of anchor text
             if not name:
                 lines = [ln.strip() for ln in card_text.splitlines() if ln.strip()]
-                name = lines[0] if lines else "Unknown"
+                if lines:
+                    name = lines[0]
+
+            # Clean the name
+            name = _clean_extension_name(name)
 
             # Reject noise
             if not _is_valid_ext_name(name):
                 continue
 
-            # Truncate unreasonably long names (nav blobs)
-            if len(name) > 120:
-                name = name[:120].rsplit(" ", 1)[0] + "…"
-
-            wau          = _parse_wau(card_text)
-            rating       = _parse_rating(card_text)
-            reviews      = _parse_reviews(card_text)
-            manifest     = _parse_manifest(card_text)
+            wau = _parse_wau(card_text)
+            rating = _parse_rating(card_text)
+            reviews = _parse_reviews(card_text)
+            manifest = _parse_manifest(card_text)
             last_updated = _parse_date(card_text)
 
             ext = ExtensionResult(
@@ -341,18 +608,18 @@ class ExtensionScraperService:
             )
             results.append(ext)
 
-            if len(results) >= self.RESULTS_PER_KEYWORD * 3:  # gather extra, trim later
+            if len(results) >= self.RESULTS_PER_KEYWORD * 3:
                 break
 
-        # ── Strategy 2: JSON-LD / structured data embedded in <script> ────
+        # ── Strategy 2: JSON-LD / structured data ─────────────────────────
         if not results:
             results.extend(self._parse_json_ld(soup, keyword))
 
-        # ── Strategy 3: meta / og tags (single-item pages) ────────────────
+        # ── Strategy 3: meta / og tags ────────────────────────────────────
         if not results:
             results.extend(self._parse_meta(soup, keyword, html))
 
-        # Deduplicate by URL (keep insertion order)
+        # Deduplicate by URL
         seen: set[str] = set()
         deduped: list[ExtensionResult] = []
         for r in results:
@@ -360,9 +627,11 @@ class ExtensionScraperService:
                 seen.add(r.url)
                 deduped.append(r)
 
-        # Fallback placeholder so UI always shows something
         if not deduped:
-            logger.warning("No extensions parsed for keyword '%s' – CWS may be JS-only for this query", keyword)
+            logger.warning(
+                "No extensions parsed for keyword '%s' – CWS may be JS-only for this query",
+                keyword,
+            )
             deduped.append(
                 ExtensionResult(
                     name=f"[No results – try installing: playwright install chromium]",
@@ -376,7 +645,6 @@ class ExtensionScraperService:
     # ── JSON-LD parser ────────────────────────────────────────────────────────
 
     def _parse_json_ld(self, soup, keyword: str) -> list[ExtensionResult]:
-        import json
         results = []
         for script in soup.find_all("script", type="application/ld+json"):
             try:
@@ -384,11 +652,11 @@ class ExtensionScraperService:
                 items = data if isinstance(data, list) else [data]
                 for item in items:
                     name = item.get("name", "")
-                    url  = item.get("url", "")
+                    url = item.get("url", "")
                     if not name or "/detail/" not in url:
                         continue
                     rating_obj = item.get("aggregateRating", {})
-                    rating  = float(rating_obj.get("ratingValue", 0) or 0) or None
+                    rating = float(rating_obj.get("ratingValue", 0) or 0) or None
                     reviews = int(rating_obj.get("ratingCount", 0) or 0)
                     results.append(ExtensionResult(
                         name=name, url=url,
@@ -402,13 +670,12 @@ class ExtensionScraperService:
     # ── Meta-tag parser ───────────────────────────────────────────────────────
 
     def _parse_meta(self, soup, keyword: str, html: str) -> list[ExtensionResult]:
-        """Last-resort: grab OG/meta title + description for single-extension pages."""
         results = []
         title_tag = soup.find("meta", property="og:title") or soup.find("title")
-        url_tag   = soup.find("meta", property="og:url")
+        url_tag = soup.find("meta", property="og:url")
         if title_tag and url_tag:
             name = title_tag.get("content", "") or title_tag.get_text(strip=True)
-            url  = url_tag.get("content", "")
+            url = url_tag.get("content", "")
             if name and "/detail/" in url:
                 results.append(ExtensionResult(
                     name=name, url=url, keyword=keyword,
