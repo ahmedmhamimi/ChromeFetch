@@ -33,9 +33,6 @@ app.add_middleware(
 keyword_svc = KeywordService()
 scraper_svc = ExtensionScraperService()
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Static  – serve frontend
-# ─────────────────────────────────────────────────────────────────────────────
 
 @app.get("/", response_class=HTMLResponse)
 async def index():
@@ -43,22 +40,8 @@ async def index():
     return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# POST /api/scrape  – SSE stream
-# ─────────────────────────────────────────────────────────────────────────────
-
 @app.post("/api/scrape")
 async def scrape(request: ScrapeRequest):
-    """
-    Server-Sent Events stream.
-    Each event is a JSON object with a `type` field:
-      • type="keywords"  – list of keywords
-      • type="progress"  – ScrapeProgress payload
-      • type="result"    – single ExtensionResult (enriched)
-      • type="done"      – summary {"total": N}
-      • type="error"     – {"message": "..."}
-    """
-
     async def event_stream():
         try:
             # 1. Expand keywords
@@ -82,19 +65,30 @@ async def scrape(request: ScrapeRequest):
                 elif isinstance(item, list):
                     final_results = item
 
-            # 3. Emit enriched results one by one
+            # 3. Filter out placeholders
+            final_results = [
+                ext for ext in final_results
+                if not ext.name.startswith("[No results")
+            ]
+
+            # 4. Batch-enrich from detail pages (concurrent, shared browser)
+            if final_results:
+                yield _sse({
+                    "type": "progress",
+                    "data": {
+                        "total_keywords": len(keywords),
+                        "completed": len(keywords),
+                        "current_keyword": "enriching details…",
+                        "results_so_far": len(final_results),
+                    },
+                })
+
+                final_results = await scraper_svc.enrich_batch(
+                    final_results, max_concurrent=3
+                )
+
+            # 5. Emit enriched results
             for ext in final_results:
-                # Skip placeholder results
-                if ext.name.startswith("[No results"):
-                    continue
-
-                # Try to enrich from detail page if missing key data
-                if not ext.wau or not ext.manifest_version:
-                    try:
-                        ext = await scraper_svc._enrich_from_detail(ext)
-                    except Exception as exc:
-                        logger.debug("Enrichment skipped for '%s': %s", ext.name, exc)
-
                 payload = ext.model_dump()
                 payload["goldmine_score"] = ext.goldmine_score()
                 payload["monthly_traffic"] = ext.estimate_monthly_traffic()
@@ -120,19 +114,11 @@ def _sse(payload: dict) -> str:
     return f"data: {json.dumps(payload)}\n\n"
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# GET /api/keywords  – preview only
-# ─────────────────────────────────────────────────────────────────────────────
-
 @app.get("/api/keywords")
 async def preview_keywords(seed: str | None = None, max_keywords: int = 10):
     keywords = await keyword_svc.expand(seed=seed, max_keywords=max_keywords)
     return {"keywords": keywords}
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Dev runner
-# ─────────────────────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
     import uvicorn
