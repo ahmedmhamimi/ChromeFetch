@@ -21,7 +21,7 @@ from scraper import KeywordService, ExtensionScraperService
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("chromefetch")
 
-app = FastAPI(title="ChromeFetch", version="1.0.0")
+app = FastAPI(title="ChromeFetch", version="2.0.0")
 
 app.add_middleware(
     CORSMiddleware,

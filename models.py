@@ -48,7 +48,6 @@ class ExtensionResult(BaseModel):
         if self.last_updated:
             try:
                 from datetime import datetime
-                # Parse formats like "2022-03-15" or "March 15, 2022"
                 for fmt in ("%Y-%m-%d", "%B %d, %Y", "%b %d, %Y"):
                     try:
                         updated_dt = datetime.strptime(self.last_updated, fmt).date()
