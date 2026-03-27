@@ -216,29 +216,32 @@ def _clean_extension_name(raw_name: str) -> str:
     """
     name = raw_name.strip()
 
-    # Cut at "Featured" if present
+    # Cut at known metadata markers
     for marker in ["Featured", "Average rating", " out of 5", "Learn more",
                     " stars.", " star.", " users"]:
         idx = name.find(marker)
         if idx > 0:
             name = name[:idx].strip()
 
-    # Remove trailing domain-like text (e.g., "extensionsbox.com")
-    # But only if there's a real name before it
-    parts = name.rsplit(" ", 1)
-    if len(parts) == 2 and re.match(r'^[\w-]+\.\w{2,}/?$', parts[1]):
-        # The last word looks like a domain
-        if len(parts[0]) > 3:
-            name = parts[0]
+    # Remove trailing rating numbers like "4.8" or "0.0" at end of name
+    # Pattern: name ends with a space followed by a decimal number 0.0-5.0
+    name = re.sub(r'\s+\d\.\d$', '', name)
+
+    # Remove trailing domain-like text (e.g., "extensionsbox.com" or "mpcsaku.github.io/")
+    # Match: word with dots that looks like a domain, optionally with trailing slash
+    name = re.sub(r'\s+[\w-]+\.[\w.-]+(?:\.[\w]+)?/?\s*$', '', name)
+
+    # Second pass: sometimes domain removal reveals another trailing rating
+    name = re.sub(r'\s+\d\.\d$', '', name)
 
     # Remove trailing punctuation artifacts
-    name = name.rstrip(" -–—:·|•")
+    name = name.rstrip(" -–—:·|•/")
 
     # Truncate if still too long
     if len(name) > 100:
         name = name[:100].rsplit(" ", 1)[0] + "…"
 
-    return name
+    return name.strip()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -488,19 +491,61 @@ class ExtensionScraperService:
                 )
                 try:
                     await page.goto(ext.url, wait_until="domcontentloaded", timeout=15_000)
-                    await page.wait_for_timeout(2000)
-                    content = await page.content()
+                    await page.wait_for_timeout(3000)
+
+                    # Try JS extraction first for manifest version
+                    detail_data = await page.evaluate("""
+                        () => {
+                            const text = document.body.innerText || '';
+                            const result = {};
+
+                            // Look for manifest version in the "Additional Information" section
+                            // CWS shows it as "Manifest V3" or "Manifest version 3" etc.
+                            const mvMatch = text.match(/[Mm]anifest\\s*[Vv](?:ersion)?\\s*(\\d)/);
+                            if (mvMatch) result.manifest_version = parseInt(mvMatch[1]);
+
+                            // Look for user count
+                            const userMatch = text.match(/([\\d,]+)\\s*users?/i);
+                            if (userMatch) result.user_count = userMatch[1].replace(/,/g, '');
+
+                            // Look for last updated
+                            const dateMatch = text.match(/(?:Updated|Last updated)[:\\s]*([A-Za-z]+ \\d{1,2},\\s*\\d{4})/i);
+                            if (dateMatch) result.last_updated = dateMatch[1];
+
+                            // Also check for version string which implies manifest info
+                            const verMatch = text.match(/Version[:\\s]+(\\d[\\d.]*)/);
+                            if (verMatch) result.version_string = verMatch[1];
+
+                            return result;
+                        }
+                    """)
+
+                    if not ext.manifest_version and detail_data.get("manifest_version"):
+                        ext.manifest_version = detail_data["manifest_version"]
+
+                    if not ext.wau and detail_data.get("user_count"):
+                        try:
+                            ext.wau = int(detail_data["user_count"])
+                        except ValueError:
+                            pass
+
+                    if not ext.last_updated and detail_data.get("last_updated"):
+                        ext.last_updated = _parse_date(detail_data["last_updated"]) or detail_data["last_updated"]
+
+                    # Fallback: parse full page content
+                    if not ext.manifest_version or not ext.wau:
+                        content = await page.content()
+                        if not ext.wau:
+                            ext.wau = _parse_wau(content)
+                        if not ext.manifest_version:
+                            ext.manifest_version = _parse_manifest(content)
+                        if not ext.last_updated:
+                            ext.last_updated = _parse_date(content)
+                        if not ext.review_count:
+                            ext.review_count = _parse_reviews(content)
+
                 finally:
                     await browser.close()
-
-            if not ext.wau:
-                ext.wau = _parse_wau(content)
-            if not ext.manifest_version:
-                ext.manifest_version = _parse_manifest(content)
-            if not ext.last_updated:
-                ext.last_updated = _parse_date(content)
-            if not ext.review_count:
-                ext.review_count = _parse_reviews(content)
 
         except Exception as exc:
             logger.debug("Detail enrichment failed for '%s': %s", ext.name, exc)
