@@ -6,24 +6,31 @@
 <title>ChromeFetch — Chrome Extension Intelligence</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
 
 <style>
   :root {
-    --bg:        #06060b;
-    --surface:   #0d0d16;
-    --surface2:  #13131f;
-    --border:    #1a1a2e;
-    --border2:   #252542;
-    --accent:    #6ee7b7;
-    --accent2:   #818cf8;
-    --accent3:   #a78bfa;
-    --danger:    #f87171;
-    --text:      #e2e8f0;
-    --muted:     #64748b;
-    --gold:      #fbbf24;
-    --cyan:      #22d3ee;
-    --pink:      #f472b6;
+    --bg:         #f8f9fc;
+    --surface:    #ffffff;
+    --surface2:   #f1f3f9;
+    --border:     #e2e5ef;
+    --border2:    #d0d5e3;
+    --accent:     #4f46e5;
+    --accent-light: #eef2ff;
+    --accent2:    #7c3aed;
+    --accent2-light: #f5f3ff;
+    --danger:     #dc2626;
+    --danger-light: #fef2f2;
+    --success:    #059669;
+    --success-light: #ecfdf5;
+    --warning:    #d97706;
+    --warning-light: #fffbeb;
+    --text:       #1e293b;
+    --text2:      #334155;
+    --muted:      #94a3b8;
+    --gold:       #d97706;
+    --cyan:       #0891b2;
+    --pink:       #db2777;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -34,136 +41,125 @@
     font-family: 'Inter', sans-serif;
     min-height: 100vh;
     overflow-x: hidden;
-  }
-
-  body::before {
-    content: '';
-    position: fixed; inset: 0;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
-    pointer-events: none; z-index: 0;
-  }
-
-  body::after {
-    content: '';
-    position: fixed; top: -50%; left: -50%; width: 200%; height: 200%;
-    background: radial-gradient(ellipse at 20% 50%, rgba(110,231,183,.03) 0%, transparent 50%),
-                radial-gradient(ellipse at 80% 20%, rgba(129,140,248,.03) 0%, transparent 50%),
-                radial-gradient(ellipse at 50% 80%, rgba(244,114,182,.02) 0%, transparent 50%);
-    pointer-events: none; z-index: 0;
-    animation: bgDrift 20s ease-in-out infinite alternate;
-  }
-
-  @keyframes bgDrift {
-    0% { transform: translate(0, 0) rotate(0deg); }
-    100% { transform: translate(-2%, 1%) rotate(1deg); }
-  }
-
-  .glass {
-    background: rgba(13,13,22,0.88);
-    backdrop-filter: blur(20px);
-    border: 1px solid var(--border);
-  }
-
-  .glass2 {
-    background: rgba(19,19,31,0.9);
-    backdrop-filter: blur(16px);
-    border: 1px solid var(--border);
+    -webkit-font-smoothing: antialiased;
   }
 
   .mono { font-family: 'Space Mono', monospace; }
-  .syne { font-family: 'Syne', sans-serif; }
 
-  /* ── Inputs ────────────────────────────────────── */
-  .search-input {
+  /* ── Cards ─────────────────────────────────────── */
+  .card {
     background: var(--surface);
     border: 1px solid var(--border);
-    color: var(--text);
-    font-family: 'Space Mono', monospace;
-    transition: border-color .25s, box-shadow .25s;
+    border-radius: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.02);
+    transition: box-shadow .2s;
   }
-  .search-input:focus {
+  .card:hover {
+    box-shadow: 0 2px 6px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.04);
+  }
+
+  /* ── Inputs ────────────────────────────────────── */
+  .input {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: .875rem;
+    border-radius: 10px;
+    padding: 10px 14px;
+    transition: border-color .2s, box-shadow .2s;
+    width: 100%;
+  }
+  .input:focus {
     outline: none;
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(110,231,183,.12), 0 0 20px rgba(110,231,183,.06);
+    box-shadow: 0 0 0 3px rgba(79,70,229,.1);
   }
-  .search-input::placeholder { color: var(--muted); }
+  .input::placeholder { color: var(--muted); }
 
-  textarea.search-input {
+  .input-mono {
+    font-family: 'Space Mono', monospace;
+    font-size: .82rem;
+  }
+
+  textarea.input {
     resize: vertical;
-    min-height: 80px;
-    line-height: 1.6;
+    min-height: 100px;
+    line-height: 1.7;
   }
 
   /* ── Buttons ───────────────────────────────────── */
   .btn-primary {
-    background: linear-gradient(135deg, var(--accent), #34d399);
-    color: #06060b;
-    font-family: 'Space Mono', monospace;
-    font-weight: 700;
-    letter-spacing: .05em;
+    background: var(--accent);
+    color: #fff;
+    font-family: 'Inter', sans-serif;
+    font-weight: 600;
+    font-size: .875rem;
     border: none;
+    border-radius: 10px;
     cursor: pointer;
-    transition: transform .15s, box-shadow .15s;
-    position: relative; overflow: hidden;
+    padding: 10px 24px;
+    transition: background .15s, transform .1s, box-shadow .15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
   }
   .btn-primary:hover:not(:disabled) {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 24px rgba(110,231,183,.35);
+    background: #4338ca;
+    box-shadow: 0 4px 14px rgba(79,70,229,.3);
+    transform: translateY(-1px);
   }
   .btn-primary:active:not(:disabled) { transform: translateY(0); }
-  .btn-primary:disabled { background: var(--muted); cursor: not-allowed; opacity: .6; }
-  .btn-primary::after {
-    content: '';
-    position: absolute; inset: 0;
-    background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,.18) 50%, transparent 70%);
-    transform: translateX(-100%);
-    transition: transform .5s;
-  }
-  .btn-primary:hover::after { transform: translateX(100%); }
+  .btn-primary:disabled { background: var(--muted); cursor: not-allowed; }
 
-  .btn-secondary {
+  .btn-outline {
     background: transparent;
-    border: 1px solid var(--border2);
-    color: var(--muted);
-    font-family: 'Space Mono', monospace;
+    border: 1.5px solid var(--border);
+    color: var(--text2);
+    font-family: 'Inter', sans-serif;
+    font-weight: 500;
+    font-size: .8rem;
+    border-radius: 8px;
     cursor: pointer;
-    transition: color .2s, border-color .2s, background .2s;
+    padding: 7px 14px;
+    transition: all .15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
-  .btn-secondary:hover {
-    color: var(--text);
+  .btn-outline:hover {
     border-color: var(--accent);
-    background: rgba(110,231,183,.05);
+    color: var(--accent);
+    background: var(--accent-light);
   }
 
   /* ── Tabs ──────────────────────────────────────── */
   .tab-group {
-    display: flex;
-    gap: 0;
-    border: 1px solid var(--border);
+    display: inline-flex;
+    background: var(--surface2);
     border-radius: 10px;
-    overflow: hidden;
-    width: fit-content;
+    padding: 3px;
+    gap: 2px;
   }
   .tab-btn {
-    padding: 10px 22px;
-    font-family: 'Space Mono', monospace;
-    font-size: .78rem;
-    letter-spacing: .05em;
+    padding: 8px 20px;
+    font-size: .82rem;
+    font-weight: 600;
     background: transparent;
     color: var(--muted);
     border: none;
+    border-radius: 8px;
     cursor: pointer;
     transition: all .2s;
-    position: relative;
   }
-  .tab-btn:not(:last-child) { border-right: 1px solid var(--border); }
   .tab-btn.active {
-    background: rgba(110,231,183,.08);
+    background: var(--surface);
     color: var(--accent);
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
   }
   .tab-btn:hover:not(.active) {
-    background: rgba(255,255,255,.03);
-    color: var(--text);
+    color: var(--text2);
   }
 
   /* ── Info tooltips ─────────────────────────────── */
@@ -173,44 +169,42 @@
     justify-content: center;
     width: 18px; height: 18px;
     border-radius: 50%;
-    background: rgba(129,140,248,.12);
-    border: 1px solid rgba(129,140,248,.25);
-    color: var(--accent2);
-    font-size: .65rem;
+    background: var(--accent-light);
+    border: 1px solid rgba(79,70,229,.2);
+    color: var(--accent);
+    font-size: .6rem;
     font-weight: 700;
     cursor: help;
     position: relative;
-    font-family: 'Space Mono', monospace;
     transition: all .2s;
     flex-shrink: 0;
   }
   .info-btn:hover {
-    background: rgba(129,140,248,.2);
-    border-color: var(--accent2);
+    background: rgba(79,70,229,.15);
     transform: scale(1.1);
   }
   .info-btn .tooltip {
     display: none;
     position: absolute;
-    bottom: calc(100% + 8px);
+    bottom: calc(100% + 10px);
     left: 50%;
     transform: translateX(-50%);
-    background: var(--surface2);
-    border: 1px solid var(--border2);
-    border-radius: 10px;
-    padding: 14px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
     min-width: 280px;
-    max-width: 360px;
-    font-family: 'Inter', sans-serif;
-    font-size: .75rem;
+    max-width: 380px;
+    font-size: .78rem;
     font-weight: 400;
-    color: var(--text);
-    line-height: 1.6;
+    color: var(--text2);
+    line-height: 1.65;
     z-index: 9999;
-    box-shadow: 0 8px 32px rgba(0,0,0,.5);
+    box-shadow: 0 12px 40px rgba(0,0,0,.12);
     text-align: left;
     letter-spacing: 0;
     text-transform: none;
+    font-family: 'Inter', sans-serif;
   }
   .info-btn .tooltip::after {
     content: '';
@@ -218,8 +212,8 @@
     top: 100%;
     left: 50%;
     transform: translateX(-50%);
-    border: 6px solid transparent;
-    border-top-color: var(--border2);
+    border: 7px solid transparent;
+    border-top-color: var(--border);
   }
   .info-btn:hover .tooltip { display: block; animation: tooltipIn .2s ease; }
 
@@ -228,32 +222,34 @@
     to { opacity: 1; transform: translateX(-50%) translateY(0); }
   }
 
-  .tooltip-color {
+  .tooltip-dot {
     display: inline-block;
     width: 10px; height: 10px;
     border-radius: 3px;
-    margin-right: 5px;
+    margin-right: 6px;
     vertical-align: middle;
   }
 
   /* ── Progress bar ──────────────────────────────── */
-  #progress-bar-fill {
-    background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3));
-    background-size: 200% 100%;
-    animation: gradientMove 2s ease infinite;
-    transition: width .4s ease;
-    position: relative; overflow: hidden;
+  .progress-track {
+    height: 6px;
+    background: var(--surface2);
+    border-radius: 99px;
+    overflow: hidden;
   }
-  @keyframes gradientMove {
-    0% { background-position: 0% 50%; }
-    50% { background-position: 100% 50%; }
-    100% { background-position: 0% 50%; }
+  #progress-bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width .4s ease;
+    position: relative;
+    overflow: hidden;
   }
   #progress-bar-fill::after {
     content: '';
     position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
-    background: rgba(255,255,255,.3);
-    animation: shimmer 1.2s infinite;
+    background: rgba(255,255,255,.4);
+    animation: shimmer 1.3s infinite;
   }
   @keyframes shimmer { to { left: 120%; } }
 
@@ -261,114 +257,114 @@
   .results-table { border-collapse: separate; border-spacing: 0; width: 100%; }
   .results-table thead th {
     background: var(--surface2);
-    color: var(--accent);
-    font-family: 'Space Mono', monospace;
-    font-size: .7rem;
-    letter-spacing: .1em;
+    color: var(--text2);
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .06em;
     text-transform: uppercase;
-    padding: .75rem 1rem;
-    border-bottom: 1px solid var(--border);
+    padding: .7rem 1rem;
+    border-bottom: 1.5px solid var(--border);
     white-space: nowrap;
     cursor: pointer;
     user-select: none;
     position: sticky; top: 0; z-index: 10;
     transition: color .15s;
   }
-  .results-table thead th:hover { color: #fff; }
+  .results-table thead th:hover { color: var(--accent); }
   .results-table tbody tr {
     border-bottom: 1px solid var(--border);
-    transition: background .15s;
+    transition: background .1s;
   }
-  .results-table tbody tr:hover { background: rgba(110,231,183,.04); }
+  .results-table tbody tr:hover { background: var(--accent-light); }
   .results-table td {
-    padding: .7rem 1rem;
-    font-size: .82rem;
+    padding: .65rem 1rem;
+    font-size: .83rem;
     vertical-align: middle;
+    color: var(--text2);
   }
-  .sort-arrow { display: inline-block; margin-left: 4px; opacity: .35; font-size: .6rem; }
+  .sort-arrow { display: inline-block; margin-left: 3px; opacity: .3; font-size: .55rem; }
   .sort-arrow.asc::after  { content: '▲'; }
   .sort-arrow.desc::after { content: '▼'; }
   .sort-arrow.active { opacity: 1; color: var(--accent); }
 
-  /* ── Badges ────────────────────────────────────── */
-  .badge {
-    display: inline-flex; align-items: center; gap: 5px;
-    padding: 2px 8px; border-radius: 4px;
-    font-family: 'Space Mono', monospace; font-size: .68rem; font-weight: 700;
-    letter-spacing: .04em;
-  }
-  .badge-v2  { background: rgba(248,113,113,.12); color: var(--danger);  border: 1px solid rgba(248,113,113,.25); }
-  .badge-v3  { background: rgba(110,231,183,.08); color: var(--accent);  border: 1px solid rgba(110,231,183,.2); }
-  .badge-unk { background: rgba(100,116,139,.08);  color: var(--muted);   border: 1px solid var(--border); }
-
   /* ── Score pill ────────────────────────────────── */
   .score-pill {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 42px; height: 26px; border-radius: 6px;
-    font-family: 'Space Mono', monospace; font-size: .75rem; font-weight: 700;
+    min-width: 40px; height: 26px; border-radius: 8px;
+    font-family: 'Space Mono', monospace; font-size: .78rem; font-weight: 700;
+    padding: 0 8px;
   }
+  .score-gold   { background: var(--warning-light); color: var(--warning); border: 1px solid rgba(217,119,6,.2); }
+  .score-green  { background: var(--success-light); color: var(--success); border: 1px solid rgba(5,150,105,.15); }
+  .score-gray   { background: var(--surface2);      color: var(--muted);   border: 1px solid var(--border); }
 
   /* ── Stars ─────────────────────────────────────── */
-  .star { color: var(--gold); font-size: .8rem; }
+  .star { color: var(--gold); font-size: .82rem; letter-spacing: 1px; }
 
   /* ── Keyword chips ─────────────────────────────── */
   .kw-chip {
-    display: inline-block; padding: 2px 10px; border-radius: 999px;
-    background: rgba(129,140,248,.08); border: 1px solid rgba(129,140,248,.2);
-    color: var(--accent2); font-family: 'Space Mono', monospace; font-size: .68rem;
-    animation: fadeIn .3s ease;
+    display: inline-block; padding: 3px 10px; border-radius: 6px;
+    background: var(--accent-light); border: 1px solid rgba(79,70,229,.15);
+    color: var(--accent); font-size: .72rem; font-weight: 600;
   }
 
-  /* ── Batch keyword tag ─────────────────────────── */
+  .progress-chip {
+    display: inline-block; padding: 2px 10px; border-radius: 999px;
+    background: var(--accent-light); border: 1px solid rgba(79,70,229,.12);
+    color: var(--accent); font-family: 'Space Mono', monospace; font-size: .68rem;
+    animation: chipIn .3s ease;
+  }
+  @keyframes chipIn { from { opacity:0; transform: scale(.9); } to { opacity:1; transform: scale(1); } }
+
+  /* ── Batch tags ────────────────────────────────── */
   .batch-tag {
     display: inline-flex; align-items: center; gap: 6px;
-    padding: 4px 12px; border-radius: 6px;
-    background: rgba(167,139,250,.1); border: 1px solid rgba(167,139,250,.25);
-    color: var(--accent3); font-family: 'Space Mono', monospace; font-size: .72rem;
+    padding: 5px 12px; border-radius: 8px;
+    background: var(--accent2-light); border: 1px solid rgba(124,58,237,.15);
+    color: var(--accent2); font-size: .78rem; font-weight: 600;
   }
   .batch-tag .remove-tag {
     cursor: pointer; color: var(--muted); transition: color .15s;
-    font-size: .8rem; line-height: 1;
+    font-size: .9rem; line-height: 1;
   }
   .batch-tag .remove-tag:hover { color: var(--danger); }
 
-  /* ── Batch section header ──────────────────────── */
-  .batch-section-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 14px 20px;
-    background: rgba(167,139,250,.05);
-    border: 1px solid rgba(167,139,250,.15);
-    border-radius: 8px;
-    margin-bottom: 16px;
-    cursor: pointer;
-    transition: background .2s;
+  /* ── Stat cards ────────────────────────────────── */
+  .stat-card {
+    text-align: center;
+    padding: 10px 20px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    min-width: 90px;
   }
-  .batch-section-header:hover { background: rgba(167,139,250,.08); }
-  .batch-section-header .batch-kw {
+  .stat-value {
     font-family: 'Space Mono', monospace;
-    font-size: .85rem;
-    color: var(--accent3);
+    font-size: 1.35rem;
     font-weight: 700;
+    line-height: 1.3;
   }
-  .batch-section-header .batch-count {
-    font-family: 'Space Mono', monospace;
-    font-size: .72rem;
+  .stat-label {
+    font-size: .62rem;
+    font-weight: 600;
     color: var(--muted);
-    margin-left: auto;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    margin-top: 2px;
   }
 
   /* ── Toast ─────────────────────────────────────── */
   #toast {
     position: fixed; bottom: 24px; right: 24px;
-    background: var(--surface2); border: 1px solid var(--border2);
-    padding: 14px 20px; border-radius: 10px;
-    font-family: 'Space Mono', monospace; font-size: .78rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 14px 20px; border-radius: 12px;
+    font-size: .82rem; font-weight: 500;
+    color: var(--text);
     transform: translateY(80px); opacity: 0;
     transition: transform .3s, opacity .3s;
     z-index: 9999;
-    box-shadow: 0 8px 32px rgba(0,0,0,.4);
+    box-shadow: 0 8px 30px rgba(0,0,0,.1);
   }
   #toast.show { transform: translateY(0); opacity: 1; }
 
@@ -376,112 +372,144 @@
   .modal-backdrop {
     display: none;
     position: fixed; inset: 0;
-    background: rgba(6,6,11,.85);
-    backdrop-filter: blur(8px);
+    background: rgba(15,23,42,.4);
+    backdrop-filter: blur(6px);
     z-index: 10000;
     align-items: center; justify-content: center;
   }
   .modal-backdrop.active { display: flex; }
   .modal-content {
-    background: var(--surface2);
-    border: 1px solid var(--border2);
-    border-radius: 16px;
-    padding: 32px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 36px;
     max-width: 640px;
-    width: 90%;
-    max-height: 80vh;
+    width: 92%;
+    max-height: 82vh;
     overflow-y: auto;
-    box-shadow: 0 24px 64px rgba(0,0,0,.6);
-    animation: modalIn .3s ease;
+    box-shadow: 0 24px 64px rgba(0,0,0,.12);
+    animation: modalIn .25s ease;
+    position: relative;
   }
   @keyframes modalIn {
-    from { opacity: 0; transform: scale(.95) translateY(10px); }
+    from { opacity: 0; transform: scale(.97) translateY(8px); }
     to { opacity: 1; transform: scale(1) translateY(0); }
   }
   .modal-content h2 {
-    font-family: 'Syne', sans-serif;
-    font-size: 1.3rem;
-    color: #fff;
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--text);
     margin-bottom: 20px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    display: flex; align-items: center; gap: 10px;
   }
   .modal-content h3 {
-    font-family: 'Space Mono', monospace;
-    font-size: .8rem;
+    font-size: .78rem;
+    font-weight: 700;
     color: var(--accent);
-    letter-spacing: .08em;
+    letter-spacing: .06em;
     text-transform: uppercase;
-    margin: 20px 0 10px;
+    margin: 22px 0 8px;
   }
   .modal-content p, .modal-content li {
-    font-size: .83rem;
-    color: var(--text);
+    font-size: .84rem;
+    color: var(--text2);
     line-height: 1.7;
-    opacity: .9;
   }
   .modal-content ul { padding-left: 18px; }
-  .modal-content li { margin-bottom: 6px; }
+  .modal-content li { margin-bottom: 5px; }
   .modal-close {
-    position: absolute; top: 16px; right: 20px;
-    background: none; border: none; color: var(--muted);
-    font-size: 1.4rem; cursor: pointer; transition: color .2s;
+    position: absolute; top: 18px; right: 22px;
+    background: var(--surface2); border: 1px solid var(--border);
+    width: 32px; height: 32px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted); font-size: 1.1rem; cursor: pointer;
+    transition: all .15s;
   }
-  .modal-close:hover { color: #fff; }
+  .modal-close:hover { background: var(--danger-light); color: var(--danger); border-color: rgba(220,38,38,.2); }
 
-  /* ── Stat card ─────────────────────────────────── */
-  .stat-card {
-    text-align: center;
-    padding: 8px 16px;
-    border-radius: 10px;
-    background: rgba(255,255,255,.02);
+  /* ── Batch section ─────────────────────────────── */
+  .batch-section {
+    background: var(--surface);
     border: 1px solid var(--border);
-    transition: border-color .3s, background .3s;
+    border-radius: 14px;
+    overflow: hidden;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.03);
   }
-  .stat-card:hover {
-    border-color: var(--border2);
-    background: rgba(255,255,255,.03);
+  .batch-header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .batch-kw-label {
+    font-weight: 700;
+    font-size: .88rem;
+    color: var(--accent2);
+  }
+  .batch-meta {
+    font-size: .72rem;
+    color: var(--muted);
+    font-weight: 500;
+    margin-left: auto;
+    display: flex; gap: 12px;
+  }
+
+  /* ── Empty state ───────────────────────────────── */
+  .empty-state {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 12px; padding: 60px 20px; text-align: center;
+  }
+  .empty-icon {
+    width: 56px; height: 56px;
+    border-radius: 16px;
+    background: var(--surface2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem;
+  }
+
+  /* ── Label ─────────────────────────────────────── */
+  .field-label {
+    display: flex; align-items: center; gap: 6px;
+    margin-bottom: 6px;
+    font-size: .74rem;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: .04em;
+    text-transform: uppercase;
   }
 
   /* ── Animations ────────────────────────────────── */
-  @keyframes fadeIn  { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform: translateY(0); } }
-  @keyframes fadeUp  { from { opacity:0; transform: translateY(20px); } to { opacity:1; transform: translateY(0); } }
-  .fade-up { animation: fadeUp .5s ease both; }
-  .row-enter { animation: fadeIn .35s ease both; }
-
-  /* ── Empty state ───────────────────────────────── */
-  .empty-state { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 64px 0; }
+  @keyframes fadeUp  { from { opacity:0; transform: translateY(16px); } to { opacity:1; transform: translateY(0); } }
+  .fade-up { animation: fadeUp .4s ease both; }
+  .row-enter { animation: fadeUp .3s ease both; }
 
   /* ── Scrollbar ─────────────────────────────────── */
-  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
   ::-webkit-scrollbar-thumb:hover { background: var(--border2); }
 
   /* ── Responsive ────────────────────────────────── */
   @media (max-width: 768px) {
-    .header-inner { flex-direction: column; gap: 14px !important; }
+    .header-inner { flex-direction: column; gap: 12px !important; }
     .stats-row { justify-content: center !important; }
     .search-grid { grid-template-columns: 1fr !important; }
-    .toolbar-inner { flex-direction: column; align-items: stretch !important; }
+    .toolbar-row { flex-direction: column; align-items: stretch !important; }
+    main { padding: 16px 12px !important; }
   }
 
-  /* ── Glow ring effect on header logo ───────────── */
-  .logo-glow {
-    position: relative;
+  /* ── Divider ───────────────────────────────────── */
+  .section-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 0;
   }
-  .logo-glow::before {
-    content: '';
-    position: absolute; inset: -3px;
-    border-radius: 12px;
-    background: linear-gradient(135deg, var(--accent), var(--accent2));
-    opacity: 0;
-    transition: opacity .3s;
-    z-index: -1;
-    filter: blur(8px);
-  }
-  .logo-glow:hover::before { opacity: .4; }
+
+  /* ── WAU colors for light mode ─────────────────── */
+  .wau-mega { color: var(--pink); font-weight: 700; }
+  .wau-large { color: var(--accent); font-weight: 600; }
+  .wau-normal { color: var(--text2); }
 </style>
 </head>
 
@@ -491,44 +519,39 @@
 <!-- ═══════════════════════════════════════════════
      HEADER
 ═══════════════════════════════════════════════ -->
-<header class="glass fade-up" style="border-bottom:1px solid var(--border); padding: 16px 32px;">
-  <div class="header-inner" style="max-width:1440px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
-    <div style="display:flex; align-items:center; gap:14px;">
-      <div class="logo-glow">
-        <svg width="38" height="38" viewBox="0 0 38 38" fill="none">
-          <rect width="38" height="38" rx="10" fill="rgba(110,231,183,.1)" stroke="rgba(110,231,183,.25)" stroke-width="1"/>
-          <circle cx="19" cy="19" r="9" stroke="#6ee7b7" stroke-width="1.5" fill="none"/>
-          <circle cx="19" cy="19" r="4" fill="#6ee7b7"/>
-          <line x1="19" y1="4" x2="19" y2="10" stroke="#6ee7b7" stroke-width="1.5" stroke-linecap="round"/>
-          <line x1="19" y1="28" x2="19" y2="34" stroke="#6ee7b7" stroke-width="1.5" stroke-linecap="round"/>
-          <line x1="4" y1="19" x2="10" y2="19" stroke="#6ee7b7" stroke-width="1.5" stroke-linecap="round"/>
-          <line x1="28" y1="19" x2="34" y2="19" stroke="#6ee7b7" stroke-width="1.5" stroke-linecap="round"/>
+<header class="fade-up" style="background:var(--surface); border-bottom:1px solid var(--border); padding:14px 28px;">
+  <div class="header-inner" style="max-width:1400px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <div style="width:36px;height:36px;border-radius:10px;background:var(--accent-light);display:flex;align-items:center;justify-content:center;border:1px solid rgba(79,70,229,.15);">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <circle cx="10" cy="10" r="7" stroke="var(--accent)" stroke-width="1.5" fill="none"/>
+          <circle cx="10" cy="10" r="3" fill="var(--accent)"/>
+          <line x1="10" y1="1" x2="10" y2="3" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="10" y1="17" x2="10" y2="19" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="1" y1="10" x2="3" y2="10" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="17" y1="10" x2="19" y2="10" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round"/>
         </svg>
       </div>
       <div>
-        <div class="syne" style="font-size:1.2rem; font-weight:800; color:#fff; letter-spacing:.02em;">ChromeFetch</div>
-        <div class="mono" style="font-size:.62rem; color:var(--muted); letter-spacing:.1em;">EXTENSION INTELLIGENCE</div>
+        <div style="font-size:1.05rem; font-weight:800; color:var(--text); letter-spacing:-.01em;">ChromeFetch</div>
+        <div style="font-size:.6rem; font-weight:600; color:var(--muted); letter-spacing:.08em; text-transform:uppercase;">Extension Intelligence</div>
       </div>
     </div>
 
-    <div class="stats-row" style="display:flex; gap:12px; align-items:center;">
+    <div class="stats-row" style="display:flex; gap:10px; align-items:center;">
       <div class="stat-card">
-        <div class="mono" style="font-size:1.2rem; color:var(--accent); font-weight:700;" id="stat-kw-count">—</div>
-        <div style="font-size:.6rem; color:var(--muted); letter-spacing:.08em; text-transform:uppercase;">Keywords</div>
+        <div class="stat-value" style="color:var(--accent);" id="stat-kw-count">—</div>
+        <div class="stat-label">Keywords</div>
       </div>
       <div class="stat-card">
-        <div class="mono" style="font-size:1.2rem; color:var(--accent2); font-weight:700;" id="stat-res-count">—</div>
-        <div style="font-size:.6rem; color:var(--muted); letter-spacing:.08em; text-transform:uppercase;">Extensions</div>
+        <div class="stat-value" style="color:var(--accent2);" id="stat-res-count">—</div>
+        <div class="stat-label">Extensions</div>
       </div>
       <div class="stat-card">
-        <div class="mono" style="font-size:1.2rem; color:var(--gold); font-weight:700;" id="stat-gold-count">—</div>
-        <div style="font-size:.6rem; color:var(--muted); letter-spacing:.08em; text-transform:uppercase;">Goldmines</div>
+        <div class="stat-value" style="color:var(--warning);" id="stat-gold-count">—</div>
+        <div class="stat-label">Goldmines</div>
       </div>
-
-      <!-- Master help button -->
-      <button id="help-btn" class="info-btn" style="width:32px; height:32px; font-size:.85rem; border-radius:8px;" title="Help & Legend">
-        !
-      </button>
+      <button id="help-btn" class="info-btn" style="width:30px;height:30px;font-size:.82rem;border-radius:8px;" title="Help & Guide">!</button>
     </div>
   </div>
 </header>
@@ -537,277 +560,218 @@
      HELP MODAL
 ═══════════════════════════════════════════════ -->
 <div id="help-modal" class="modal-backdrop">
-  <div class="modal-content" style="position:relative;">
+  <div class="modal-content">
     <button class="modal-close" id="help-modal-close">&times;</button>
-    <h2>
-      <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="11" r="10" stroke="var(--accent2)" stroke-width="1.5"/><text x="11" y="15" text-anchor="middle" fill="var(--accent2)" font-size="13" font-weight="700" font-family="Space Mono">!</text></svg>
-      ChromeFetch Guide
-    </h2>
+    <h2>📖 ChromeFetch Guide</h2>
 
-    <h3>What is ChromeFetch?</h3>
-    <p>ChromeFetch scans the Chrome Web Store to find extension opportunities — extensions with high users but low ratings, outdated code (Manifest V2), or stale updates. These are <strong>"goldmine"</strong> opportunities for developers.</p>
+    <h3>What Is This?</h3>
+    <p>ChromeFetch scans the Chrome Web Store to find extension opportunities — extensions with high users but low ratings, outdated code, or abandoned development. These signal potential "goldmine" opportunities.</p>
 
-    <h3>Modes</h3>
+    <h3>Seed Mode vs Batch Mode</h3>
     <ul>
-      <li><strong>Seed Mode</strong> — Enter a seed keyword (e.g. "productivity"). ChromeFetch expands it via Google Suggest into related keywords, then scrapes the store for each.</li>
-      <li><strong>Batch Mode</strong> — Enter specific keywords directly (one per line). ChromeFetch will create a <em>separate results table for each keyword</em>, so you can compare opportunities side by side.</li>
+      <li><strong>Seed Mode</strong> — Enter one seed keyword. ChromeFetch expands it via Google Suggest into related keywords, then searches for each.</li>
+      <li><strong>Batch Mode</strong> — Enter exact keywords (one per line). Each gets its own results table. No keyword expansion — what you type is what's searched.</li>
     </ul>
 
     <h3>Goldmine Score (0–100)</h3>
-    <p>A composite score indicating how "ripe" an extension is for competition:</p>
     <ul>
-      <li><strong>WAU (0–40 pts)</strong> — Higher weekly active users = bigger market. Scored on a log scale.</li>
-      <li><strong>Low Rating (0–25 pts)</strong> — Extensions rated below 3.5 stars with 1K+ users signal unhappy users ready to switch.</li>
-      <li><strong>Manifest V2 (+20 pts)</strong> — Chrome is deprecating MV2. These extensions will break soon = huge opportunity.</li>
-      <li><strong>Stale Updates (0–15 pts)</strong> — Not updated in 1–2+ years = abandoned by the developer.</li>
+      <li><strong>WAU (0–40 pts)</strong> — More weekly users = bigger market (log scale)</li>
+      <li><strong>Low Rating (0–25 pts)</strong> — Bad ratings on popular extensions = unhappy users wanting alternatives</li>
+      <li><strong>Manifest V2 (+20 pts)</strong> — Chrome is deprecating MV2; these will break soon</li>
+      <li><strong>Stale Updates (0–15 pts)</strong> — Not updated in 1–2+ years = likely abandoned</li>
     </ul>
 
-    <h3>Color Codes</h3>
-    <div style="display:grid; gap:8px; margin-top:8px;">
+    <h3>Score Colors</h3>
+    <div style="display:grid; gap:8px; margin-top:6px;">
       <div style="display:flex;align-items:center;gap:8px;">
-        <span class="tooltip-color" style="background:#fbbf24;"></span>
-        <span style="font-size:.78rem;"><strong>Gold (Score 70+)</strong> — Top-tier goldmine. High priority target.</span>
+        <span class="tooltip-dot" style="background:var(--warning);"></span>
+        <span><strong>Amber (70+)</strong> — Top-tier opportunity. Investigate immediately.</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
-        <span class="tooltip-color" style="background:#6ee7b7;"></span>
-        <span style="font-size:.78rem;"><strong>Green (Score 45–69)</strong> — Promising opportunity worth investigating.</span>
+        <span class="tooltip-dot" style="background:var(--success);"></span>
+        <span><strong>Green (45–69)</strong> — Promising. Worth deeper research.</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
-        <span class="tooltip-color" style="background:#64748b;"></span>
-        <span style="font-size:.78rem;"><strong>Gray (Score &lt;45)</strong> — Low opportunity. Well-maintained or too small.</span>
+        <span class="tooltip-dot" style="background:var(--muted);"></span>
+        <span><strong>Gray (&lt;45)</strong> — Low priority or well-maintained.</span>
+      </div>
+    </div>
+
+    <h3>WAU Colors</h3>
+    <div style="display:grid; gap:8px; margin-top:6px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="tooltip-dot" style="background:var(--pink);"></span>
+        <span><strong>Pink (1M+)</strong> — Millions of users. Massive market.</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
-        <span class="tooltip-color" style="background:#f87171;"></span>
-        <span style="font-size:.78rem;"><strong>Red badge (MV2 Zombie)</strong> — Uses deprecated Manifest V2. Will break soon.</span>
-      </div>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span class="tooltip-color" style="background:#f0abfc;"></span>
-        <span style="font-size:.78rem;"><strong>Pink WAU (1M+)</strong> — Millions of users. Massive market.</span>
-      </div>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span class="tooltip-color" style="background:#818cf8;"></span>
-        <span style="font-size:.78rem;"><strong>Indigo WAU (1K+)</strong> — Thousands of users. Healthy market.</span>
+        <span class="tooltip-dot" style="background:var(--accent);"></span>
+        <span><strong>Indigo (1K+)</strong> — Thousands of users. Healthy market.</span>
       </div>
     </div>
 
     <h3>Traffic Estimates</h3>
-    <p>Monthly traffic is estimated from WAU:</p>
+    <p>Monthly traffic estimated from WAU (these are rough approximations, not real data):</p>
     <ul>
-      <li><span style="color:var(--danger)">Red</span> = Worst case (WAU × 10%)</li>
-      <li><span style="color:var(--accent)">Green</span> = Probable (WAU × 25%)</li>
-      <li><span style="color:#86efac">Light green</span> = Best case (WAU × 50%)</li>
+      <li><span style="color:var(--danger);">Red</span> = Worst case (WAU × 10%)</li>
+      <li><span style="color:var(--success);">Green</span> = Probable (WAU × 25%)</li>
+      <li><span style="color:#059669;">Dark green</span> = Best case (WAU × 50%)</li>
     </ul>
 
-    <h3>Star Rating</h3>
-    <p>The yellow ★ stars show the extension's average user rating out of 5. Lower ratings on popular extensions = unhappy users = opportunity.</p>
-
-    <h3>CSV Export</h3>
-    <p>Click "↓ Export CSV" to download all visible results as a spreadsheet-compatible CSV file.</p>
+    <h3>⚠️ Important Disclaimer</h3>
+    <p style="color:var(--danger); font-weight:500;">This tool identifies <em>signals</em>, not guarantees. A high score does NOT mean you should build a competitor — always consider barrier to entry, your skills, legal requirements, and market dynamics before committing.</p>
   </div>
 </div>
 
 <!-- ═══════════════════════════════════════════════
      MAIN
 ═══════════════════════════════════════════════ -->
-<main style="max-width:1440px; margin:0 auto; padding:28px 24px;">
+<main style="max-width:1400px; margin:0 auto; padding:24px 24px;">
 
-  <!-- ── Mode Tabs + Search Panel ──────────────── -->
-  <div class="glass fade-up" style="border-radius:14px; padding:28px 32px; margin-bottom:24px;">
-
+  <!-- Search Panel -->
+  <div class="card fade-up" style="padding:24px 28px; margin-bottom:20px;">
     <!-- Mode toggle -->
-    <div style="display:flex; align-items:center; gap:14px; margin-bottom:22px;">
+    <div style="display:flex; align-items:center; gap:12px; margin-bottom:20px;">
       <div class="tab-group">
-        <button class="tab-btn active" data-mode="seed" id="tab-seed">⚡ Seed Mode</button>
-        <button class="tab-btn" data-mode="batch" id="tab-batch">📦 Batch Mode</button>
+        <button class="tab-btn active" data-mode="seed" id="tab-seed">Seed</button>
+        <button class="tab-btn" data-mode="batch" id="tab-batch">Batch</button>
       </div>
-      <span class="info-btn" style="margin-left:4px;">
+      <span class="info-btn">
         !
         <span class="tooltip">
-          <strong>Seed Mode:</strong> Enter one keyword seed. ChromeFetch auto-expands it into related keywords via Google Suggest.<br><br>
-          <strong>Batch Mode:</strong> Enter multiple specific keywords (one per line). Each keyword gets its own results table for easy comparison.
+          <strong>Seed:</strong> Enter one keyword — ChromeFetch auto-expands it via Google Suggest.<br><br>
+          <strong>Batch:</strong> Enter exact keywords (one per line). Each gets its own table.
         </span>
       </span>
     </div>
 
-    <!-- SEED MODE PANEL -->
+    <!-- SEED PANEL -->
     <div id="seed-panel">
-      <div class="search-grid" style="display:grid; grid-template-columns:1fr 130px 130px auto; gap:14px; align-items:end;">
+      <div class="search-grid" style="display:grid; grid-template-columns:1fr 120px 120px auto; gap:12px; align-items:end;">
         <div>
-          <div style="display:flex; align-items:center; gap:6px; margin-bottom:7px;">
-            <label class="mono" style="font-size:.7rem; color:var(--muted); letter-spacing:.1em; text-transform:uppercase;">
-              Seed Keyword
-            </label>
-            <span class="info-btn">
-              !
-              <span class="tooltip">Enter a broad keyword like "productivity" or "dark mode". ChromeFetch will expand it into many related search terms using Google Suggest. Leave blank for an A–Z sweep of all categories.</span>
-            </span>
+          <div class="field-label">
+            Seed Keyword
+            <span class="info-btn">!<span class="tooltip">Enter a broad keyword. ChromeFetch expands it into related search terms. Leave blank for an A–Z sweep.</span></span>
           </div>
-          <input id="seed-input" class="search-input" type="text" placeholder="e.g. productivity, ai, dark mode…"
-            style="width:100%; padding:10px 14px; border-radius:8px; font-size:.88rem;" />
+          <input id="seed-input" class="input input-mono" type="text" placeholder="e.g. productivity, ai, dark mode…" />
         </div>
-
         <div>
-          <div style="display:flex; align-items:center; gap:6px; margin-bottom:7px;">
-            <label class="mono" style="font-size:.7rem; color:var(--muted); letter-spacing:.1em; text-transform:uppercase;">Max KWs</label>
-            <span class="info-btn">
-              !
-              <span class="tooltip">Maximum number of keyword variations to generate from your seed. Higher = more results but slower scan. Range: 1–50.</span>
-            </span>
+          <div class="field-label">
+            Max KWs
+            <span class="info-btn">!<span class="tooltip">Max keyword variations to generate. Higher = more results but slower. Range: 1–50.</span></span>
           </div>
-          <input id="max-kw-input" class="search-input" type="number" value="8" min="1" max="50"
-            style="width:100%; padding:10px 14px; border-radius:8px; font-size:.88rem;" />
+          <input id="max-kw-input" class="input input-mono" type="number" value="8" min="1" max="50" />
         </div>
-
         <div>
-          <div style="display:flex; align-items:center; gap:6px; margin-bottom:7px;">
-            <label class="mono" style="font-size:.7rem; color:var(--muted); letter-spacing:.1em; text-transform:uppercase;">Score ≥</label>
-            <span class="info-btn">
-              !
-              <span class="tooltip">Filter results to only show extensions with a Goldmine Score at or above this threshold. Set to 0 to see everything.</span>
-            </span>
+          <div class="field-label">
+            Score ≥
+            <span class="info-btn">!<span class="tooltip">Only show extensions with Goldmine Score at or above this value. Set to 0 for all results.</span></span>
           </div>
-          <input id="min-score-input" class="search-input" type="number" value="0" min="0" max="100"
-            style="width:100%; padding:10px 14px; border-radius:8px; font-size:.88rem;" />
+          <input id="min-score-input" class="input input-mono" type="number" value="0" min="0" max="100" />
         </div>
-
-        <button id="run-btn" class="btn-primary" style="padding:10px 24px; border-radius:8px; font-size:.88rem; white-space:nowrap; height:42px; align-self:end;">
-          ▶ Run Scan
+        <button id="run-btn" class="btn-primary" style="height:42px; align-self:end;">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><polygon points="3,1 13,7 3,13" fill="currentColor"/></svg>
+          Run Scan
         </button>
       </div>
     </div>
 
-    <!-- BATCH MODE PANEL -->
+    <!-- BATCH PANEL -->
     <div id="batch-panel" style="display:none;">
-      <div style="display:grid; grid-template-columns:1fr 130px auto; gap:14px; align-items:end;">
+      <div style="display:grid; grid-template-columns:1fr 120px auto; gap:12px; align-items:end;">
         <div>
-          <div style="display:flex; align-items:center; gap:6px; margin-bottom:7px;">
-            <label class="mono" style="font-size:.7rem; color:var(--muted); letter-spacing:.1em; text-transform:uppercase;">
-              Keywords (one per line)
-            </label>
-            <span class="info-btn">
-              !
-              <span class="tooltip">Enter specific keywords you want to search for — one keyword per line. Each keyword will be searched independently and displayed in its own section. Unlike Seed Mode, these are NOT expanded — exactly what you type is what gets searched.</span>
-            </span>
+          <div class="field-label">
+            Keywords (one per line)
+            <span class="info-btn">!<span class="tooltip">Enter exact keywords, one per line. Each keyword is searched independently with its own results table. No expansion — what you type is what's searched.</span></span>
           </div>
-          <textarea id="batch-input" class="search-input" placeholder="password manager&#10;ad blocker&#10;dark mode&#10;screenshot tool&#10;vpn extension"
-            style="width:100%; padding:10px 14px; border-radius:8px; font-size:.84rem; min-height:110px; line-height:1.7;"></textarea>
+          <textarea id="batch-input" class="input input-mono" placeholder="password manager&#10;ad blocker&#10;dark mode&#10;screenshot tool"></textarea>
         </div>
-
         <div>
-          <div style="display:flex; align-items:center; gap:6px; margin-bottom:7px;">
-            <label class="mono" style="font-size:.7rem; color:var(--muted); letter-spacing:.1em; text-transform:uppercase;">Score ≥</label>
-            <span class="info-btn">
-              !
-              <span class="tooltip">Filter results to only show extensions with a Goldmine Score at or above this threshold.</span>
-            </span>
+          <div class="field-label">
+            Score ≥
+            <span class="info-btn">!<span class="tooltip">Only show results with Goldmine Score at or above this value.</span></span>
           </div>
-          <input id="batch-min-score" class="search-input" type="number" value="0" min="0" max="100"
-            style="width:100%; padding:10px 14px; border-radius:8px; font-size:.88rem;" />
+          <input id="batch-min-score" class="input input-mono" type="number" value="0" min="0" max="100" />
         </div>
-
-        <button id="batch-run-btn" class="btn-primary" style="padding:10px 24px; border-radius:8px; font-size:.88rem; white-space:nowrap; height:42px; align-self:end;">
-          ▶ Run Batch
+        <button id="batch-run-btn" class="btn-primary" style="height:42px; align-self:end;">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><polygon points="3,1 13,7 3,13" fill="currentColor"/></svg>
+          Run Batch
         </button>
       </div>
-
-      <!-- Parsed tags preview -->
-      <div id="batch-tags" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:16px;"></div>
+      <div id="batch-tags" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:14px;"></div>
     </div>
   </div>
 
-  <!-- ── Progress Section ──────────────────────── -->
-  <div id="progress-section" class="glass fade-up" style="border-radius:14px; padding:22px 28px; margin-bottom:24px; display:none;">
+  <!-- Progress -->
+  <div id="progress-section" class="card fade-up" style="padding:20px 24px; margin-bottom:20px; display:none;">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <div class="mono" style="font-size:.78rem; color:var(--accent); letter-spacing:.06em;">
-        SCANNING: <span id="progress-kw" style="color:#fff;"></span>
+      <div style="font-size:.8rem; font-weight:600; color:var(--accent);">
+        Scanning: <span id="progress-kw" style="color:var(--text); font-weight:700;"></span>
       </div>
-      <div class="mono" style="font-size:.78rem; color:var(--muted);">
+      <div class="mono" style="font-size:.76rem; color:var(--muted);">
         <span id="progress-n">0</span> / <span id="progress-total">0</span>
       </div>
     </div>
-    <div style="height:5px; background:var(--border); border-radius:99px; overflow:hidden;">
-      <div id="progress-bar-fill" style="height:100%; width:0%; border-radius:99px;"></div>
+    <div class="progress-track">
+      <div id="progress-bar-fill" style="width:0%;"></div>
     </div>
-    <div id="kw-chips" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:14px;"></div>
+    <div id="kw-chips" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:12px;"></div>
   </div>
 
-  <!-- ── Results Container ─────────────────────── -->
+  <!-- Results Container -->
   <div id="results-container">
 
-    <!-- Seed Mode Results -->
-    <div id="seed-results-panel" class="glass fade-up" style="border-radius:14px; overflow:hidden;">
-      <!-- Toolbar -->
-      <div class="toolbar-inner" style="padding:14px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+    <!-- Seed Results -->
+    <div id="seed-results-panel" class="card fade-up" style="overflow:hidden;">
+      <div class="toolbar-row" style="padding:14px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
         <div style="display:flex; align-items:center; gap:8px;">
-          <div class="mono" style="font-size:.78rem; color:var(--accent); letter-spacing:.06em;">GOLDMINE REPORT</div>
+          <span style="font-size:.8rem; font-weight:700; color:var(--text);">Results</span>
           <span class="info-btn">
             !
-            <span class="tooltip">This table shows all discovered Chrome extensions, sorted by Goldmine Score. Higher scores = better opportunities to build a competing extension.
-              <br><br>
-              <span class="tooltip-color" style="background:#fbbf24;"></span><strong>Gold 70+</strong> = Top target
-              <br><span class="tooltip-color" style="background:#6ee7b7;"></span><strong>Green 45-69</strong> = Promising
-              <br><span class="tooltip-color" style="background:#64748b;"></span><strong>Gray &lt;45</strong> = Low priority
+            <span class="tooltip">
+              Extensions sorted by Goldmine Score. Higher = more opportunity.<br><br>
+              <span class="tooltip-dot" style="background:var(--warning);"></span><strong>Amber 70+</strong> = Top target<br>
+              <span class="tooltip-dot" style="background:var(--success);"></span><strong>Green 45-69</strong> = Promising<br>
+              <span class="tooltip-dot" style="background:var(--muted);"></span><strong>Gray &lt;45</strong> = Low priority
             </span>
           </span>
         </div>
-        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-          <input id="filter-input" class="search-input" type="text" placeholder="Filter results…"
-            style="padding:6px 12px; border-radius:6px; font-size:.76rem; width:180px;" />
-          <button id="export-btn" class="btn-secondary" onclick="exportCSV()"
-            style="padding:6px 14px; border-radius:6px; font-size:.7rem; letter-spacing:.05em;">
-            ↓ Export CSV
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <input id="filter-input" class="input" type="text" placeholder="Filter…"
+            style="padding:6px 12px; border-radius:8px; font-size:.78rem; width:160px;" />
+          <button class="btn-outline" onclick="exportCSV()">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1v7M3 5l3 3 3-3M2 10h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Export CSV
           </button>
         </div>
       </div>
 
-      <!-- Table -->
-      <div style="overflow-x:auto; max-height:62vh; overflow-y:auto;">
+      <div style="overflow-x:auto; max-height:64vh; overflow-y:auto;">
         <table class="results-table" id="results-table">
           <thead>
             <tr>
               <th data-col="goldmine_score">
                 Score
-                <span class="info-btn" style="width:14px;height:14px;font-size:.55rem;vertical-align:middle;">
-                  !
-                  <span class="tooltip" style="min-width:220px;">Goldmine Score (0–100). Higher = more opportunity to compete. Based on WAU, rating, manifest version, and update recency.</span>
-                </span>
+                <span class="info-btn" style="width:14px;height:14px;font-size:.5rem;vertical-align:middle;">!<span class="tooltip" style="min-width:200px;">Goldmine Score (0–100). Composite of WAU, rating, manifest version, and update staleness.</span></span>
                 <span class="sort-arrow desc active" id="arrow-goldmine_score"></span>
               </th>
               <th data-col="name">Extension <span class="sort-arrow" id="arrow-name"></span></th>
               <th data-col="wau">
                 WAU
-                <span class="info-btn" style="width:14px;height:14px;font-size:.55rem;vertical-align:middle;">
-                  !
-                  <span class="tooltip" style="min-width:200px;">Weekly Active Users — how many people use this extension each week. Sourced from the Chrome Web Store listing.</span>
-                </span>
+                <span class="info-btn" style="width:14px;height:14px;font-size:.5rem;vertical-align:middle;">!<span class="tooltip" style="min-width:200px;">Weekly Active Users. Real data from Chrome Web Store.</span></span>
                 <span class="sort-arrow" id="arrow-wau"></span>
               </th>
               <th data-col="rating">
                 Rating
-                <span class="info-btn" style="width:14px;height:14px;font-size:.55rem;vertical-align:middle;">
-                  !
-                  <span class="tooltip" style="min-width:200px;">Average user rating out of 5 stars. Low ratings on popular extensions = unhappy users looking for alternatives.</span>
-                </span>
+                <span class="info-btn" style="width:14px;height:14px;font-size:.5rem;vertical-align:middle;">!<span class="tooltip" style="min-width:200px;">Average user rating (0–5 stars). Low ratings on popular extensions = opportunity.</span></span>
                 <span class="sort-arrow" id="arrow-rating"></span>
               </th>
               <th data-col="review_count">
                 Reviews
-                <span class="info-btn" style="width:14px;height:14px;font-size:.55rem;vertical-align:middle;">
-                  !
-                  <span class="tooltip" style="min-width:200px;">Total number of user reviews/ratings. More reviews with low stars = louder user dissatisfaction.</span>
-                </span>
                 <span class="sort-arrow" id="arrow-review_count"></span>
               </th>
               <th>
-                Traffic Est.
-                <span class="info-btn" style="width:14px;height:14px;font-size:.55rem;vertical-align:middle;">
-                  !
-                  <span class="tooltip" style="min-width:240px;">Estimated monthly traffic based on WAU:<br>
-                    <span style="color:var(--danger)">■</span> Worst = WAU × 10%<br>
-                    <span style="color:var(--accent)">■</span> Probable = WAU × 25%<br>
-                    <span style="color:#86efac">■</span> Best = WAU × 50%
-                  </span>
-                </span>
+                Traffic
+                <span class="info-btn" style="width:14px;height:14px;font-size:.5rem;vertical-align:middle;">!<span class="tooltip" style="min-width:220px;">Estimated monthly traffic:<br><span style="color:var(--danger)">■</span> Worst (×10%)<br><span style="color:var(--success)">■</span> Probable (×25%)<br><span style="color:#047857">■</span> Best (×50%)</span></span>
               </th>
               <th>Keyword</th>
             </tr>
@@ -816,20 +780,15 @@
         </table>
 
         <div id="empty-state" class="empty-state">
-          <svg width="52" height="52" viewBox="0 0 52 52" fill="none">
-            <circle cx="26" cy="26" r="25" stroke="var(--border)" stroke-width="1.5"/>
-            <circle cx="26" cy="22" r="8" stroke="var(--muted)" stroke-width="1.5" fill="none"/>
-            <path d="M14 40 C14 32 38 32 38 40" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
-          </svg>
-          <div class="mono" style="color:var(--muted); font-size:.78rem; letter-spacing:.06em;">NO RESULTS YET — RUN A SCAN</div>
-          <div style="color:var(--muted); font-size:.72rem; opacity:.6;">Choose Seed or Batch mode above and click Run</div>
+          <div class="empty-icon">🔍</div>
+          <div style="font-weight:600; color:var(--text2); font-size:.88rem;">No results yet</div>
+          <div style="color:var(--muted); font-size:.78rem;">Choose Seed or Batch mode and run a scan</div>
         </div>
       </div>
     </div>
 
-    <!-- Batch Mode Results (dynamically generated) -->
+    <!-- Batch Results -->
     <div id="batch-results-container" style="display:none;"></div>
-
   </div>
 </main>
 </div>
@@ -838,26 +797,21 @@
 <div id="toast"></div>
 
 <!-- ═══════════════════════════════════════════════
-     JAVASCRIPT — MVVM
+     JAVASCRIPT
 ═══════════════════════════════════════════════ -->
 <script>
-// ─────────────────────────────────────────────────
-// MODEL
-// ─────────────────────────────────────────────────
 const Model = {
-  mode: 'seed',             // 'seed' | 'batch'
-  results: [],              // all results (seed mode)
-  batchResults: {},         // { keyword: [results] } (batch mode)
-  batchKeywords: [],        // ordered list for batch
+  mode: 'seed',
+  results: [],
+  batchResults: {},
+  batchKeywords: [],
   keywords: [],
   sortCol: 'goldmine_score',
   sortDir: 'desc',
   filterText: '',
   minScore: 0,
   isRunning: false,
-
-  // Batch sort state per keyword
-  batchSort: {},            // { keyword: { col, dir } }
+  batchSort: {},
 
   addResult(r) { this.results.push(r); },
   clearResults() { this.results = []; this.keywords = []; },
@@ -887,8 +841,7 @@ const Model = {
     const col = this.sortCol;
     const dir = this.sortDir === 'asc' ? 1 : -1;
     return [...this.filtered()].sort((a, b) => {
-      let av = a[col] ?? -Infinity;
-      let bv = b[col] ?? -Infinity;
+      let av = a[col] ?? -Infinity, bv = b[col] ?? -Infinity;
       if (typeof av === 'string') av = av.toLowerCase();
       if (typeof bv === 'string') bv = bv.toLowerCase();
       return av < bv ? -dir : av > bv ? dir : 0;
@@ -900,94 +853,64 @@ const Model = {
     const items = (this.batchResults[keyword] || []).filter(r => r.goldmine_score >= this.minScore);
     const dir = s.dir === 'asc' ? 1 : -1;
     return [...items].sort((a, b) => {
-      let av = a[s.col] ?? -Infinity;
-      let bv = b[s.col] ?? -Infinity;
+      let av = a[s.col] ?? -Infinity, bv = b[s.col] ?? -Infinity;
       if (typeof av === 'string') av = av.toLowerCase();
       if (typeof bv === 'string') bv = bv.toLowerCase();
       return av < bv ? -dir : av > bv ? dir : 0;
     });
   },
 
-  goldmineCount() {
-    return this.results.filter(r => r.goldmine_score >= 60).length;
-  },
-
-  totalBatchResults() {
-    return Object.values(this.batchResults).reduce((sum, arr) => sum + arr.length, 0);
-  },
-
-  totalBatchGoldmines() {
-    return Object.values(this.batchResults).reduce((sum, arr) =>
-      sum + arr.filter(r => r.goldmine_score >= 60).length, 0);
-  }
+  goldmineCount() { return this.results.filter(r => r.goldmine_score >= 60).length; },
+  totalBatchResults() { return Object.values(this.batchResults).reduce((s, a) => s + a.length, 0); },
+  totalBatchGoldmines() { return Object.values(this.batchResults).reduce((s, a) => s + a.filter(r => r.goldmine_score >= 60).length, 0); }
 };
 
-// ─────────────────────────────────────────────────
-// VIEW HELPERS
-// ─────────────────────────────────────────────────
+// ── Helpers ────────────────────────────────────────
 const $ = id => document.getElementById(id);
 
-function scoreColor(s) {
-  if (s >= 70) return { bg: 'rgba(251,191,36,.15)', color: '#fbbf24', border: 'rgba(251,191,36,.4)' };
-  if (s >= 45) return { bg: 'rgba(110,231,183,.1)', color: '#6ee7b7', border: 'rgba(110,231,183,.3)' };
-  return { bg: 'rgba(100,116,139,.08)', color: '#64748b', border: 'var(--border)' };
+function scoreClass(s) {
+  if (s >= 70) return 'score-gold';
+  if (s >= 45) return 'score-green';
+  return 'score-gray';
 }
 
 function starRating(r) {
   if (r === null || r === undefined) return '<span style="color:var(--muted)">—</span>';
   const full = Math.round(r);
-  const stars = '★'.repeat(full) + '☆'.repeat(5 - full);
-  return `<span class="star">${stars}</span> <span class="mono" style="font-size:.7rem;color:var(--muted)">${Number(r).toFixed(1)}</span>`;
+  return `<span class="star">${'★'.repeat(full)}${'☆'.repeat(5 - full)}</span> <span class="mono" style="font-size:.7rem;color:var(--muted)">${Number(r).toFixed(1)}</span>`;
 }
 
 function fmtWAU(n) {
   if (!n) return '<span style="color:var(--muted)">—</span>';
-  if (n >= 1_000_000) return `<span class="mono" style="color:#f0abfc;font-weight:600">${(n/1e6).toFixed(1)}M</span>`;
-  if (n >= 1_000)     return `<span class="mono" style="color:var(--accent2);font-weight:600">${(n/1e3).toFixed(0)}K</span>`;
-  return `<span class="mono">${n.toLocaleString()}</span>`;
+  if (n >= 1_000_000) return `<span class="mono wau-mega">${(n/1e6).toFixed(1)}M</span>`;
+  if (n >= 1_000) return `<span class="mono wau-large">${(n/1e3).toFixed(0)}K</span>`;
+  return `<span class="mono wau-normal">${n.toLocaleString()}</span>`;
 }
 
 function fmtTraffic(t) {
   if (!t) return '<span style="color:var(--muted)">—</span>';
   const fmt = n => n >= 1000 ? (n/1000).toFixed(0)+'K' : n;
   return `<span class="mono" style="font-size:.7rem;">
-    <span style="color:var(--danger)">${fmt(t.worst_case)}</span>
-    <span style="color:var(--muted)">/</span>
-    <span style="color:var(--accent)">${fmt(t.probable)}</span>
-    <span style="color:var(--muted)">/</span>
-    <span style="color:#86efac">${fmt(t.best_case)}</span>
+    <span style="color:var(--danger)">${fmt(t.worst_case)}</span><span style="color:var(--muted)"> / </span><span style="color:var(--success)">${fmt(t.probable)}</span><span style="color:var(--muted)"> / </span><span style="color:#047857">${fmt(t.best_case)}</span>
   </span>`;
 }
 
-function buildRow(r) {
-  const sc = scoreColor(r.goldmine_score);
+function buildRow(r, showKeyword = true) {
   const tr = document.createElement('tr');
   tr.className = 'row-enter';
   tr.innerHTML = `
-    <td>
-      <span class="score-pill" style="background:${sc.bg};color:${sc.color};border:1px solid ${sc.border};">
-        ${r.goldmine_score}
-      </span>
-    </td>
-    <td>
-      <a href="${r.url}" target="_blank" rel="noopener"
-         style="color:#fff; font-weight:600; text-decoration:none; max-width:260px; display:inline-block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"
-         title="${r.name}">
-        ${r.name}
-      </a>
-    </td>
+    <td><span class="score-pill ${scoreClass(r.goldmine_score)}">${r.goldmine_score}</span></td>
+    <td><a href="${r.url}" target="_blank" rel="noopener" style="color:var(--text); font-weight:600; text-decoration:none; max-width:260px; display:inline-block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${r.name}">${r.name}</a></td>
     <td>${fmtWAU(r.wau)}</td>
     <td>${starRating(r.rating)}</td>
     <td><span class="mono" style="color:var(--muted); font-size:.78rem">${r.review_count ? r.review_count.toLocaleString() : '—'}</span></td>
     <td>${fmtTraffic(r.monthly_traffic)}</td>
-    <td><span class="kw-chip">${r.keyword}</span></td>
+    ${showKeyword ? `<td><span class="kw-chip">${r.keyword}</span></td>` : ''}
   `;
   return tr;
 }
 
-// ─────────────────────────────────────────────────
-// VIEW
-// ─────────────────────────────────────────────────
+// ── View ──────────────────────────────────────────
 const View = {
   renderTable() {
     const tbody = $('results-tbody');
@@ -1003,21 +926,15 @@ const View = {
     const container = $('batch-results-container');
     container.innerHTML = '';
 
-    if (Model.batchKeywords.length === 0) {
-      container.innerHTML = `<div class="glass2" style="border-radius:14px; overflow:hidden;">
-        <div class="empty-state">
-          <svg width="52" height="52" viewBox="0 0 52 52" fill="none">
-            <circle cx="26" cy="26" r="25" stroke="var(--border)" stroke-width="1.5"/>
-            <circle cx="26" cy="22" r="8" stroke="var(--muted)" stroke-width="1.5" fill="none"/>
-            <path d="M14 40 C14 32 38 32 38 40" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
-          </svg>
-          <div class="mono" style="color:var(--muted); font-size:.78rem; letter-spacing:.06em;">NO BATCH RESULTS YET</div>
-        </div>
-      </div>`;
+    if (!Model.batchKeywords.length) {
+      container.innerHTML = `<div class="card"><div class="empty-state">
+        <div class="empty-icon">📦</div>
+        <div style="font-weight:600;color:var(--text2);font-size:.88rem;">No batch results yet</div>
+        <div style="color:var(--muted);font-size:.78rem;">Enter keywords and run a batch scan</div>
+      </div></div>`;
       return;
     }
 
-    // Update stats
     $('stat-res-count').textContent = Model.totalBatchResults() || '—';
     $('stat-gold-count').textContent = Model.totalBatchGoldmines() || '—';
     $('stat-kw-count').textContent = Model.batchKeywords.length;
@@ -1028,74 +945,50 @@ const View = {
       const sort = Model.batchSort[keyword] || { col: 'goldmine_score', dir: 'desc' };
 
       const section = document.createElement('div');
-      section.className = 'glass2 fade-up';
-      section.style.cssText = 'border-radius:14px; overflow:hidden; margin-bottom:20px;';
+      section.className = 'batch-section fade-up';
 
-      const arrowHTML = (col) => {
+      const arrow = (col) => {
         const isActive = sort.col === col;
-        const cls = 'sort-arrow' + (isActive ? ' active ' + sort.dir : '');
-        return `<span class="${cls}" data-batch-col="${col}" data-batch-kw="${keyword}"></span>`;
+        return `<span class="sort-arrow${isActive ? ' active ' + sort.dir : ''}" data-bcol="${col}" data-bkw="${keyword}"></span>`;
       };
 
       section.innerHTML = `
-        <div style="padding:14px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
-          <div style="display:flex; align-items:center; gap:10px;">
-            <span style="font-size:1rem;">📦</span>
-            <span class="mono" style="font-size:.85rem; color:var(--accent3); font-weight:700;">"${keyword}"</span>
-            <span class="mono" style="font-size:.7rem; color:var(--muted);">${results.length} results</span>
-            ${goldCount > 0 ? `<span class="mono" style="font-size:.7rem; color:var(--gold);">⭐ ${goldCount} goldmines</span>` : ''}
+        <div class="batch-header">
+          <span style="font-size:.95rem;">📦</span>
+          <span class="batch-kw-label">"${keyword}"</span>
+          <div class="batch-meta">
+            <span>${results.length} results</span>
+            ${goldCount > 0 ? `<span style="color:var(--warning);font-weight:600;">⭐ ${goldCount} goldmine${goldCount > 1 ? 's' : ''}</span>` : ''}
           </div>
         </div>
-        <div style="overflow-x:auto; max-height:50vh; overflow-y:auto;">
+        <div style="overflow-x:auto;max-height:50vh;overflow-y:auto;">
           <table class="results-table">
-            <thead>
-              <tr>
-                <th data-batch-sort="${keyword}" data-col="goldmine_score">Score ${arrowHTML('goldmine_score')}</th>
-                <th data-batch-sort="${keyword}" data-col="name">Extension ${arrowHTML('name')}</th>
-                <th data-batch-sort="${keyword}" data-col="wau">WAU ${arrowHTML('wau')}</th>
-                <th data-batch-sort="${keyword}" data-col="rating">Rating ${arrowHTML('rating')}</th>
-                <th data-batch-sort="${keyword}" data-col="review_count">Reviews ${arrowHTML('review_count')}</th>
-                <th>Traffic Est.</th>
-              </tr>
-            </thead>
+            <thead><tr>
+              <th data-bsort="${keyword}" data-col="goldmine_score">Score ${arrow('goldmine_score')}</th>
+              <th data-bsort="${keyword}" data-col="name">Extension ${arrow('name')}</th>
+              <th data-bsort="${keyword}" data-col="wau">WAU ${arrow('wau')}</th>
+              <th data-bsort="${keyword}" data-col="rating">Rating ${arrow('rating')}</th>
+              <th data-bsort="${keyword}" data-col="review_count">Reviews ${arrow('review_count')}</th>
+              <th>Traffic</th>
+            </tr></thead>
             <tbody></tbody>
           </table>
-          ${results.length === 0 ? '<div style="text-align:center; padding:28px; color:var(--muted); font-size:.78rem;" class="mono">No results meet the score threshold</div>' : ''}
+          ${results.length === 0 ? '<div style="text-align:center;padding:24px;color:var(--muted);font-size:.8rem;">No results meet the score filter</div>' : ''}
         </div>
       `;
 
       const tbody = section.querySelector('tbody');
-      results.forEach(r => {
-        const sc = scoreColor(r.goldmine_score);
-        const tr = document.createElement('tr');
-        tr.className = 'row-enter';
-        tr.innerHTML = `
-          <td><span class="score-pill" style="background:${sc.bg};color:${sc.color};border:1px solid ${sc.border};">${r.goldmine_score}</span></td>
-          <td><a href="${r.url}" target="_blank" rel="noopener" style="color:#fff; font-weight:600; text-decoration:none; max-width:260px; display:inline-block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${r.name}">${r.name}</a></td>
-          <td>${fmtWAU(r.wau)}</td>
-          <td>${starRating(r.rating)}</td>
-          <td><span class="mono" style="color:var(--muted); font-size:.78rem">${r.review_count ? r.review_count.toLocaleString() : '—'}</span></td>
-          <td>${fmtTraffic(r.monthly_traffic)}</td>
-        `;
-        tbody.appendChild(tr);
-      });
-
+      results.forEach(r => tbody.appendChild(buildRow(r, false)));
       container.appendChild(section);
     });
 
-    // Attach batch sort listeners
-    container.querySelectorAll('th[data-batch-sort]').forEach(th => {
+    container.querySelectorAll('th[data-bsort]').forEach(th => {
       th.addEventListener('click', () => {
-        const kw = th.dataset.batchSort;
-        const col = th.dataset.col;
+        const kw = th.dataset.bsort, col = th.dataset.col;
         if (!col) return;
         const s = Model.batchSort[kw];
-        if (s.col === col) {
-          s.dir = s.dir === 'asc' ? 'desc' : 'asc';
-        } else {
-          s.col = col;
-          s.dir = 'desc';
-        }
+        if (s.col === col) s.dir = s.dir === 'asc' ? 'desc' : 'asc';
+        else { s.col = col; s.dir = 'desc'; }
         View.renderBatchResults();
       });
     });
@@ -1108,18 +1001,18 @@ const View = {
     });
   },
 
-  setProgress(pct, keyword, n, total) {
+  setProgress(pct, kw, n, total) {
     $('progress-bar-fill').style.width = pct + '%';
-    $('progress-kw').textContent = keyword;
+    $('progress-kw').textContent = kw;
     $('progress-n').textContent = n;
     $('progress-total').textContent = total;
   },
 
   addKeywordChip(kw) {
-    const chip = document.createElement('span');
-    chip.className = 'kw-chip';
-    chip.textContent = kw;
-    $('kw-chips').appendChild(chip);
+    const c = document.createElement('span');
+    c.className = 'progress-chip';
+    c.textContent = kw;
+    $('kw-chips').appendChild(c);
   },
 
   showProgress(show) {
@@ -1128,13 +1021,15 @@ const View = {
   },
 
   setRunning(running) {
-    const btn = Model.mode === 'batch' ? $('batch-run-btn') : $('run-btn');
-    btn.disabled = running;
-    btn.textContent = running ? '⏳ Scanning…' : '▶ ' + (Model.mode === 'batch' ? 'Run Batch' : 'Run Scan');
-    Model.isRunning = running;
-    // Disable both buttons
     $('run-btn').disabled = running;
     $('batch-run-btn').disabled = running;
+    $('run-btn').innerHTML = running
+      ? '<span style="animation:spin 1s linear infinite;display:inline-block;">⏳</span> Scanning…'
+      : '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><polygon points="3,1 13,7 3,13" fill="currentColor"/></svg> Run Scan';
+    $('batch-run-btn').innerHTML = running
+      ? '<span style="animation:spin 1s linear infinite;display:inline-block;">⏳</span> Scanning…'
+      : '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><polygon points="3,1 13,7 3,13" fill="currentColor"/></svg> Run Batch';
+    Model.isRunning = running;
   },
 
   setMode(mode) {
@@ -1148,22 +1043,18 @@ const View = {
   },
 
   updateBatchTags() {
-    const text = $('batch-input').value;
-    const keywords = text.split('\n').map(k => k.trim()).filter(k => k.length > 0);
-    const container = $('batch-tags');
-    container.innerHTML = '';
-    keywords.forEach(kw => {
+    const kws = $('batch-input').value.split('\n').map(k => k.trim()).filter(Boolean);
+    const c = $('batch-tags');
+    c.innerHTML = '';
+    kws.forEach(kw => {
       const tag = document.createElement('span');
       tag.className = 'batch-tag';
       tag.innerHTML = `${kw} <span class="remove-tag" data-kw="${kw}">&times;</span>`;
-      container.appendChild(tag);
+      c.appendChild(tag);
     });
-
-    // Remove tag handler
-    container.querySelectorAll('.remove-tag').forEach(btn => {
+    c.querySelectorAll('.remove-tag').forEach(btn => {
       btn.addEventListener('click', () => {
-        const kwToRemove = btn.dataset.kw;
-        const lines = $('batch-input').value.split('\n').map(l => l.trim()).filter(l => l && l !== kwToRemove);
+        const lines = $('batch-input').value.split('\n').map(l => l.trim()).filter(l => l && l !== btn.dataset.kw);
         $('batch-input').value = lines.join('\n');
         View.updateBatchTags();
       });
@@ -1178,18 +1069,13 @@ const View = {
   }
 };
 
-// ─────────────────────────────────────────────────
-// VIEW-MODEL
-// ─────────────────────────────────────────────────
+// ── ViewModel ─────────────────────────────────────
 const ViewModel = {
-  // Seed mode scan
   async runSeedScan() {
     if (Model.isRunning) return;
-
-    const seed  = $('seed-input').value.trim() || null;
+    const seed = $('seed-input').value.trim() || null;
     const maxKw = parseInt($('max-kw-input').value) || 8;
     Model.minScore = parseInt($('min-score-input').value) || 0;
-
     Model.clearResults();
     View.setRunning(true);
     View.showProgress(true);
@@ -1197,40 +1083,29 @@ const ViewModel = {
     $('stat-kw-count').textContent = '…';
 
     try {
-      const response = await fetch('/api/scrape', {
+      const resp = await fetch('/api/scrape', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ seed, max_keywords: maxKw }),
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-      const reader  = response.body.getReader();
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const reader = resp.body.getReader();
       const decoder = new TextDecoder();
-      let   buffer  = '';
-
+      let buffer = '';
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
         const events = buffer.split('\n\n');
         buffer = events.pop();
-
         for (const evt of events) {
           const line = evt.replace(/^data:\s*/, '').trim();
           if (!line) continue;
-          try {
-            const msg = JSON.parse(line);
-            this.handleSeedEvent(msg);
-          } catch (_) {}
+          try { this.handleSeedEvent(JSON.parse(line)); } catch (_) {}
         }
       }
-    } catch (err) {
-      View.toast('⚠ ' + err.message);
-    } finally {
-      View.setRunning(false);
-      View.showProgress(false);
-      View.renderTable();
-    }
+    } catch (err) { View.toast('⚠ ' + err.message); }
+    finally { View.setRunning(false); View.showProgress(false); View.renderTable(); }
   },
 
   handleSeedEvent(msg) {
@@ -1240,44 +1115,32 @@ const ViewModel = {
         $('stat-kw-count').textContent = msg.data.length;
         msg.data.forEach(kw => View.addKeywordChip(kw));
         break;
-
       case 'progress': {
         const p = msg.data;
-        const pct = Math.round((p.completed / p.total_keywords) * 100);
-        View.setProgress(pct, p.current_keyword, p.completed, p.total_keywords);
+        View.setProgress(Math.round((p.completed / p.total_keywords) * 100), p.current_keyword, p.completed, p.total_keywords);
         break;
       }
-
       case 'result':
         Model.addResult(msg.data);
-        const tbody = $('results-tbody');
         $('empty-state').style.display = 'none';
-        tbody.insertBefore(buildRow(msg.data), tbody.firstChild);
+        $('results-tbody').insertBefore(buildRow(msg.data), $('results-tbody').firstChild);
         $('stat-res-count').textContent = Model.results.length;
         $('stat-gold-count').textContent = Model.goldmineCount();
         break;
-
       case 'done':
         View.toast(`✔ Done — ${msg.data.total} extensions found`);
         View.renderTable();
         break;
-
       case 'error':
-        View.toast('⚠ Error: ' + msg.data.message);
+        View.toast('⚠ ' + msg.data.message);
         break;
     }
   },
 
-  // Batch mode scan
   async runBatchScan() {
     if (Model.isRunning) return;
-
-    const text = $('batch-input').value;
-    const keywords = text.split('\n').map(k => k.trim()).filter(k => k.length > 0);
-    if (keywords.length === 0) {
-      View.toast('⚠ Enter at least one keyword');
-      return;
-    }
+    const keywords = $('batch-input').value.split('\n').map(k => k.trim()).filter(Boolean);
+    if (!keywords.length) { View.toast('⚠ Enter at least one keyword'); return; }
 
     Model.minScore = parseInt($('batch-min-score').value) || 0;
     Model.clearBatch();
@@ -1289,160 +1152,100 @@ const ViewModel = {
     $('stat-gold-count').textContent = '…';
 
     try {
-      // We use the same /api/scrape endpoint but pass each keyword as its own seed with max_keywords=1
-      // This way each keyword is searched directly
       for (let i = 0; i < keywords.length; i++) {
         const kw = keywords[i];
-        const pct = Math.round(((i) / keywords.length) * 100);
-        View.setProgress(pct, kw, i, keywords.length);
+        View.setProgress(Math.round((i / keywords.length) * 100), kw, i, keywords.length);
 
-        const response = await fetch('/api/scrape', {
+        const resp = await fetch('/api/scrape', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ seed: kw, max_keywords: 1 }),
         });
-        if (!response.ok) throw new Error(`HTTP ${response.status} for "${kw}"`);
-
-        const reader  = response.body.getReader();
+        if (!resp.ok) throw new Error(`HTTP ${resp.status} for "${kw}"`);
+        const reader = resp.body.getReader();
         const decoder = new TextDecoder();
-        let   buffer  = '';
-
+        let buffer = '';
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
           const events = buffer.split('\n\n');
           buffer = events.pop();
-
           for (const evt of events) {
             const line = evt.replace(/^data:\s*/, '').trim();
             if (!line) continue;
             try {
               const msg = JSON.parse(line);
-              if (msg.type === 'result') {
-                msg.data.keyword = kw;  // Override keyword to match batch keyword
-                Model.addBatchResult(kw, msg.data);
-              }
+              if (msg.type === 'result') { msg.data.keyword = kw; Model.addBatchResult(kw, msg.data); }
               if (msg.type === 'progress') {
                 const p = msg.data;
-                View.setProgress(
-                  Math.round(((i + p.completed / p.total_keywords) / keywords.length) * 100),
-                  kw,
-                  i + 1,
-                  keywords.length
-                );
+                View.setProgress(Math.round(((i + p.completed / p.total_keywords) / keywords.length) * 100), kw, i + 1, keywords.length);
               }
             } catch (_) {}
           }
         }
-
-        // Live-render after each keyword completes
         View.renderBatchResults();
         View.addKeywordChip(kw);
       }
-
       View.setProgress(100, 'Done!', keywords.length, keywords.length);
       View.toast(`✔ Batch complete — ${Model.totalBatchResults()} extensions across ${keywords.length} keywords`);
-    } catch (err) {
-      View.toast('⚠ ' + err.message);
-    } finally {
-      View.setRunning(false);
-      View.showProgress(false);
-      View.renderBatchResults();
-    }
+    } catch (err) { View.toast('⚠ ' + err.message); }
+    finally { View.setRunning(false); View.showProgress(false); View.renderBatchResults(); }
   },
 
   sortBy(col) {
-    if (Model.sortCol === col) {
-      Model.sortDir = Model.sortDir === 'asc' ? 'desc' : 'asc';
-    } else {
-      Model.sortCol = col;
-      Model.sortDir = 'desc';
-    }
+    if (Model.sortCol === col) Model.sortDir = Model.sortDir === 'asc' ? 'desc' : 'asc';
+    else { Model.sortCol = col; Model.sortDir = 'desc'; }
     View.renderSortArrows();
     View.renderTable();
   },
 
-  onFilterChange(val) {
-    Model.filterText = val;
-    View.renderTable();
-  }
+  onFilterChange(val) { Model.filterText = val; View.renderTable(); }
 };
 
-// ─────────────────────────────────────────────────
-// WIRE EVENTS
-// ─────────────────────────────────────────────────
-
-// Mode tabs
+// ── Wire Events ───────────────────────────────────
 $('tab-seed').addEventListener('click', () => View.setMode('seed'));
 $('tab-batch').addEventListener('click', () => View.setMode('batch'));
-
-// Seed mode
 $('run-btn').addEventListener('click', () => ViewModel.runSeedScan());
 $('seed-input').addEventListener('keydown', e => { if (e.key === 'Enter') ViewModel.runSeedScan(); });
 $('filter-input').addEventListener('input', e => ViewModel.onFilterChange(e.target.value));
-
-// Batch mode
 $('batch-run-btn').addEventListener('click', () => ViewModel.runBatchScan());
 $('batch-input').addEventListener('input', () => View.updateBatchTags());
 
-// Table sort (seed mode)
 document.querySelectorAll('#results-table thead th[data-col]').forEach(th => {
   th.addEventListener('click', () => ViewModel.sortBy(th.dataset.col));
 });
 
-// Help modal
 $('help-btn').addEventListener('click', () => $('help-modal').classList.add('active'));
 $('help-modal-close').addEventListener('click', () => $('help-modal').classList.remove('active'));
-$('help-modal').addEventListener('click', e => {
-  if (e.target === $('help-modal')) $('help-modal').classList.remove('active');
-});
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') $('help-modal').classList.remove('active');
-});
+$('help-modal').addEventListener('click', e => { if (e.target === $('help-modal')) $('help-modal').classList.remove('active'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('help-modal').classList.remove('active'); });
 
-// Initial state
 View.renderSortArrows();
 View.setMode('seed');
 
-// ─────────────────────────────────────────────────
-// CSV EXPORT
-// ─────────────────────────────────────────────────
+// ── CSV Export ────────────────────────────────────
 function exportCSV() {
-  let data = [];
-
-  if (Model.mode === 'seed') {
-    data = Model.sorted();
-  } else {
-    Model.batchKeywords.forEach(kw => {
-      data.push(...Model.sortedBatch(kw));
-    });
-  }
-
+  let data = Model.mode === 'seed' ? Model.sorted() : [];
+  if (Model.mode === 'batch') Model.batchKeywords.forEach(kw => data.push(...Model.sortedBatch(kw)));
   if (!data.length) { View.toast('No data to export'); return; }
 
   const headers = ['Name','URL','WAU','Rating','Reviews','GoldmineScore','Traffic_Worst','Traffic_Probable','Traffic_Best','Keyword'];
   const rows = data.map(r => [
-    `"${r.name.replace(/"/g,'""')}"`,
-    r.url,
-    r.wau,
-    r.rating ?? '',
-    r.review_count,
-    r.goldmine_score,
-    r.monthly_traffic?.worst_case ?? '',
-    r.monthly_traffic?.probable ?? '',
-    r.monthly_traffic?.best_case ?? '',
-    `"${r.keyword}"`,
+    `"${r.name.replace(/"/g,'""')}"`, r.url, r.wau, r.rating ?? '', r.review_count,
+    r.goldmine_score, r.monthly_traffic?.worst_case ?? '', r.monthly_traffic?.probable ?? '',
+    r.monthly_traffic?.best_case ?? '', `"${r.keyword}"`
   ].join(','));
 
-  const csv = [headers.join(','), ...rows].join('\n');
-  const blob = new Blob([csv], { type: 'text/csv' });
-  const url  = URL.createObjectURL(blob);
-  const a    = document.createElement('a');
+  const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
   a.href = url; a.download = 'chromefetch_report.csv'; a.click();
   URL.revokeObjectURL(url);
   View.toast('✔ CSV exported');
 }
 </script>
+
+<style>@keyframes spin { to { transform: rotate(360deg); } }</style>
 </body>
 </html>

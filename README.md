@@ -1,6 +1,11 @@
 # ChromeFetch 🔍
 **Chrome Extension Intelligence Tool** — Find Goldmine opportunities in the Chrome Web Store.
 
+
+## Live: https://chrome-fetch.vercel.app/
+
+
+
 ## Stack
 - **Backend**: FastAPI + Pydantic (MVVM service layer)
 - **Scraping**: Playwright (primary) → BeautifulSoup + httpx (fallback)
