@@ -88,9 +88,11 @@ _AVG_RATING_PATTERN = re.compile(
 _RATING_PATTERN = re.compile(r"(\d+(?:\.\d+)?)\s*(?:out\s*of\s*5|stars?)", re.I)
 _REVIEW_PATTERN = re.compile(r"([\d,]+)\s*(?:ratings?|reviews?)", re.I)
 _MV_PATTERN = re.compile(r"manifest[\s_]?v(?:ersion)?\s*(\d)", re.I)
+
+# STRICT date patterns to avoid grabbing "Copyright 2026" or "Version 2024"
 _DATE_PATTERNS = [
-    re.compile(r"(?:Updated|Modified|Published)\s*:?\s*(\w+ \d{1,2},\s*\d{4})", re.I),
-    re.compile(r"(\w+ \d{1,2},\s*\d{4})"),
+    re.compile(r"(?:Updated|Last updated)[:\s]+([A-Za-z]+\s+\d{1,2},\s*\d{4})", re.I),
+    re.compile(r"([A-Za-z]+\s+\d{1,2},\s*\d{4})"), # Fallback (Month DD, YYYY)
     re.compile(r"(\d{4}-\d{2}-\d{2})"),
 ]
 
@@ -168,6 +170,11 @@ def _parse_date(text: str) -> str | None:
         m = pat.search(text)
         if m:
             raw = m.group(1)
+            # Basic validation: Year must be reasonable (2010-2025)
+            # This filters out future copyright dates like "2026"
+            if "2026" in raw or "2027" in raw:
+                continue 
+            
             for fmt in ("%B %d, %Y", "%b %d, %Y", "%Y-%m-%d"):
                 try:
                     return datetime.strptime(raw, fmt).strftime("%Y-%m-%d")
@@ -241,20 +248,17 @@ class ExtensionScraperService:
         keywords: list[str],
     ) -> AsyncGenerator[ScrapeProgress | list[ExtensionResult], None]:
         all_results: list[ExtensionResult] = []
-        # ── Global dedup set: track extension IDs across ALL keywords ─────
         seen_ids: set[str] = set()
         seen_urls: set[str] = set()
 
         for idx, keyword in enumerate(keywords):
             raw_results = await self._scrape_keyword(keyword)
 
-            # Deduplicate against everything we've already collected
             new_results: list[ExtensionResult] = []
             for ext in raw_results:
                 ext_id = _extract_extension_id(ext.url)
                 norm_url = ext.url.split("?")[0].split("#")[0]
 
-                # Skip if we've seen this extension ID or URL before
                 if ext_id and ext_id in seen_ids:
                     continue
                 if norm_url in seen_urls:
@@ -456,112 +460,17 @@ class ExtensionScraperService:
         results = self._parse_html(html, keyword)
         return results[: self.RESULTS_PER_KEYWORD]
 
-    # ── Enrich from detail page ────────────────────────────────────────────────
-
-    async def enrich_from_detail(self, ext: ExtensionResult) -> ExtensionResult:
-        """
-        Visit the extension's detail page to get manifest version, WAU,
-        review count, and last_updated when the search page didn't have them.
-        Reuses a single browser context for speed.
-        """
-        if ext.wau > 0 and ext.manifest_version and ext.last_updated and ext.review_count:
-            return ext
-
-        try:
-            from playwright.async_api import async_playwright
-
-            async with async_playwright() as p:
-                browser = await p.chromium.launch(headless=True)
-                page = await browser.new_page(
-                    user_agent=(
-                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                        "AppleWebKit/537.36 (KHTML, like Gecko) "
-                        "Chrome/124.0.0.0 Safari/537.36"
-                    )
-                )
-                try:
-                    await page.goto(ext.url, wait_until="domcontentloaded", timeout=15_000)
-                    await page.wait_for_timeout(3000)
-
-                    detail_data = await page.evaluate("""
-                        () => {
-                            const text = document.body.innerText || '';
-                            const result = {};
-
-                            // Manifest version — CWS detail pages show "Manifest V3" or "Manifest version 2"
-                            // in the "Additional information" sidebar
-                            const mvMatch = text.match(/[Mm]anifest\\s*[Vv](?:ersion)?\\s*(\\d)/);
-                            if (mvMatch) result.manifest_version = parseInt(mvMatch[1]);
-
-                            // User count — detail pages show "X,XXX users" or "X users"
-                            const userMatches = [...text.matchAll(/([\d,]+(?:\\.\\d+)?)\s*([KkMm])?\+?\s*users?/gi)];
-                            if (userMatches.length > 0) {
-                                // Take the largest user count found
-                                let maxUsers = 0;
-                                for (const um of userMatches) {
-                                    let n = parseFloat(um[1].replace(/,/g, ''));
-                                    const mult = (um[2] || '').toUpperCase();
-                                    if (mult === 'K') n *= 1000;
-                                    if (mult === 'M') n *= 1000000;
-                                    if (n > maxUsers) maxUsers = n;
-                                }
-                                if (maxUsers > 0) result.user_count = Math.floor(maxUsers);
-                            }
-
-                            // Last updated — look for date patterns near "Updated"
-                            const dateMatch = text.match(/(?:Updated|Last updated|Date)[:\\s]*([A-Za-z]+ \\d{1,2},\\s*\\d{4})/i);
-                            if (dateMatch) result.last_updated = dateMatch[1];
-                            if (!result.last_updated) {
-                                // Also try "Month Day, Year" pattern anywhere
-                                const anyDate = text.match(/(January|February|March|April|May|June|July|August|September|October|November|December)\\s+\\d{1,2},\\s*\\d{4}/);
-                                if (anyDate) result.last_updated = anyDate[0];
-                            }
-
-                            // Review/rating count
-                            const reviewMatch = text.match(/([\d,]+)\\s*(?:ratings?|reviews?)/i);
-                            if (reviewMatch) result.review_count = parseInt(reviewMatch[1].replace(/,/g, ''));
-
-                            // Rating value
-                            const ratingMatch = text.match(/(\\d+\\.?\\d*)\\s*out\\s*of\\s*5/i);
-                            if (ratingMatch) result.rating = parseFloat(ratingMatch[1]);
-
-                            return result;
-                        }
-                    """)
-
-                    if not ext.manifest_version and detail_data.get("manifest_version"):
-                        ext.manifest_version = detail_data["manifest_version"]
-
-                    if not ext.wau and detail_data.get("user_count"):
-                        ext.wau = detail_data["user_count"]
-
-                    if not ext.last_updated and detail_data.get("last_updated"):
-                        ext.last_updated = _parse_date(detail_data["last_updated"]) or detail_data["last_updated"]
-
-                    if not ext.review_count and detail_data.get("review_count"):
-                        ext.review_count = detail_data["review_count"]
-
-                    if ext.rating is None and detail_data.get("rating"):
-                        ext.rating = detail_data["rating"]
-
-                finally:
-                    await browser.close()
-
-        except Exception as exc:
-            logger.debug("Detail enrichment failed for '%s': %s", ext.name, exc)
-
-        return ext
-
     # ── Batch enrich with shared browser ───────────────────────────────────────
 
     async def enrich_batch(self, extensions: list[ExtensionResult], max_concurrent: int = 3) -> list[ExtensionResult]:
         """
         Enrich multiple extensions using a single browser instance with
-        multiple pages for speed. Only enriches those missing data.
+        multiple pages for speed.
         """
+        # We enrich anything that is missing critical data OR is "Unknown" version
         needs_enrichment = [
             (i, ext) for i, ext in enumerate(extensions)
-            if not ext.manifest_version or not ext.review_count
+            if (not ext.manifest_version or not ext.review_count or not ext.wau)
             and not ext.name.startswith("[No results")
         ]
 
@@ -575,7 +484,6 @@ class ExtensionScraperService:
 
             async with async_playwright() as p:
                 browser = await p.chromium.launch(headless=True)
-
                 semaphore = asyncio.Semaphore(max_concurrent)
 
                 async def enrich_one(idx: int, ext: ExtensionResult) -> tuple[int, ExtensionResult]:
@@ -591,14 +499,30 @@ class ExtensionScraperService:
                             await page.goto(ext.url, wait_until="domcontentloaded", timeout=12_000)
                             await page.wait_for_timeout(2500)
 
+                            # Updated evaluation script:
+                            # 1. Finds Manifest V3 text
+                            # 2. Detects "no longer supported" banner = Manifest V2
+                            # 3. Extracts users, date, reviews
                             detail_data = await page.evaluate("""
                                 () => {
                                     const text = document.body.innerText || '';
                                     const result = {};
 
+                                    // 1. MANIFEST DETECTION
                                     const mvMatch = text.match(/[Mm]anifest\\s*[Vv](?:ersion)?\\s*(\\d)/);
-                                    if (mvMatch) result.manifest_version = parseInt(mvMatch[1]);
+                                    if (mvMatch) {
+                                        result.manifest_version = parseInt(mvMatch[1]);
+                                    } else {
+                                        // If no explicit version, check for the MV2 deprecation warning
+                                        // "This extension may soon no longer be supported"
+                                        const warning = document.body.textContent.includes("soon no longer be supported") 
+                                                     || document.body.textContent.includes("doesn't follow best practices");
+                                        if (warning) {
+                                            result.manifest_version = 2;
+                                        }
+                                    }
 
+                                    // 2. USER COUNT
                                     const userMatches = [...text.matchAll(/([\d,]+(?:\\.\\d+)?)\s*([KkMm])?\+?\s*users?/gi)];
                                     if (userMatches.length > 0) {
                                         let maxUsers = 0;
@@ -612,12 +536,16 @@ class ExtensionScraperService:
                                         if (maxUsers > 0) result.user_count = Math.floor(maxUsers);
                                     }
 
+                                    // 3. UPDATED DATE
+                                    // Look for "Updated" followed by a date
                                     const dateMatch = text.match(/(?:Updated|Last updated|Date)[:\\s]*([A-Za-z]+ \\d{1,2},\\s*\\d{4})/i);
                                     if (dateMatch) result.last_updated = dateMatch[1];
 
+                                    // 4. REVIEWS
                                     const reviewMatch = text.match(/([\d,]+)\\s*(?:ratings?|reviews?)/i);
                                     if (reviewMatch) result.review_count = parseInt(reviewMatch[1].replace(/,/g, ''));
 
+                                    // 5. RATING
                                     const ratingMatch = text.match(/(\\d+\\.?\\d*)\\s*out\\s*of\\s*5/i);
                                     if (ratingMatch) result.rating = parseFloat(ratingMatch[1]);
 
@@ -629,8 +557,12 @@ class ExtensionScraperService:
                                 ext.manifest_version = detail_data["manifest_version"]
                             if not ext.wau and detail_data.get("user_count"):
                                 ext.wau = detail_data["user_count"]
-                            if not ext.last_updated and detail_data.get("last_updated"):
-                                ext.last_updated = _parse_date(detail_data["last_updated"]) or detail_data["last_updated"]
+                            
+                            # Clean the date
+                            raw_date = detail_data.get("last_updated")
+                            if raw_date and not ext.last_updated:
+                                ext.last_updated = _parse_date(raw_date)
+
                             if not ext.review_count and detail_data.get("review_count"):
                                 ext.review_count = detail_data["review_count"]
                             if ext.rating is None and detail_data.get("rating"):
@@ -754,7 +686,7 @@ class ExtensionScraperService:
         if not results:
             results.extend(self._parse_meta(soup, keyword, html))
 
-        # Deduplicate by extension ID within this keyword's results
+        # Deduplicate
         seen: dict[str, ExtensionResult] = {}
         for r in results:
             ext_id = _extract_extension_id(r.url) or r.url
