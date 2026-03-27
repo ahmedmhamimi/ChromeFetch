@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ChromeFetch — Chrome Extension Intelligence</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+<style>
+  :root {
+    --bg:        #09090f;
+    --surface:   #12121c;
+    --border:    #1e1e2e;
+    --accent:    #6ee7b7;       /* emerald-300 */
+    --accent2:   #818cf8;       /* indigo-400  */
+    --danger:    #f87171;       /* red-400     */
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --gold:      #fbbf24;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Noise overlay ───────────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0;
+  }
+
+  .glass {
+    background: rgba(18,18,28,0.85);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+  }
+
+  /* ── Header grid lines ───────────────────────────── */
+  .grid-bg {
+    background-image:
+      linear-gradient(rgba(110,231,183,.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(110,231,183,.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  /* ── Typography ──────────────────────────────────── */
+  .mono { font-family: 'Space Mono', monospace; }
+
+  /* ── Search input ────────────────────────────────── */
+  .search-input {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .search-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(110,231,183,.15);
+  }
+  .search-input::placeholder { color: var(--muted); }
+
+  /* ── CTA Button ──────────────────────────────────── */
+  .btn-run {
+    background: var(--accent);
+    color: #09090f;
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    letter-spacing: .05em;
+    transition: transform .15s, box-shadow .15s, background .15s;
+    position: relative; overflow: hidden;
+  }
+  .btn-run:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 0 24px rgba(110,231,183,.4);
+  }
+  .btn-run:active:not(:disabled) { transform: translateY(0); }
+  .btn-run:disabled { background: var(--muted); cursor: not-allowed; }
+  .btn-run::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,.15) 50%, transparent 70%);
+    transform: translateX(-100%);
+    transition: transform .4s;
+  }
+  .btn-run:hover::after { transform: translateX(100%); }
+
+  /* ── Progress bar ────────────────────────────────── */
+  #progress-bar-fill {
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width .4s ease;
+    position: relative; overflow: hidden;
+  }
+  #progress-bar-fill::after {
+    content: '';
+    position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
+    background: rgba(255,255,255,.25);
+    animation: shimmer 1.4s infinite;
+  }
+  @keyframes shimmer { to { left: 120%; } }
+
+  /* ── Table ───────────────────────────────────────── */
+  #results-table { border-collapse: separate; border-spacing: 0; width: 100%; }
+  #results-table thead th {
+    background: var(--surface);
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+    font-size: .72rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    padding: .75rem 1rem;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    position: sticky; top: 0; z-index: 10;
+  }
+  #results-table thead th:hover { color: #fff; }
+  #results-table tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background .15s;
+  }
+  #results-table tbody tr:hover { background: rgba(110,231,183,.04); }
+  #results-table td {
+    padding: .7rem 1rem;
+    font-size: .83rem;
+    vertical-align: middle;
+  }
+  .sort-arrow { display: inline-block; margin-left: 4px; opacity: .4; }
+  .sort-arrow.asc::after  { content: '▲'; }
+  .sort-arrow.desc::after { content: '▼'; }
+  .sort-arrow.active { opacity: 1; color: var(--accent); }
+
+  /* ── Badges ──────────────────────────────────────── */
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 4px;
+    font-family: 'Space Mono', monospace; font-size: .68rem; font-weight: 700;
+    letter-spacing: .04em;
+  }
+  .badge-v2  { background: rgba(248,113,113,.15); color: var(--danger);  border: 1px solid rgba(248,113,113,.3); }
+  .badge-v3  { background: rgba(110,231,183,.12); color: var(--accent);  border: 1px solid rgba(110,231,183,.3); }
+  .badge-unk { background: rgba(100,116,139,.1);  color: var(--muted);   border: 1px solid var(--border); }
+
+  /* ── Goldmine score pill ─────────────────────────── */
+  .score-pill {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 40px; height: 24px; border-radius: 6px;
+    font-family: 'Space Mono', monospace; font-size: .75rem; font-weight: 700;
+  }
+
+  /* ── Stars ───────────────────────────────────────── */
+  .star { color: var(--gold); }
+
+  /* ── Keyword chips ───────────────────────────────── */
+  .kw-chip {
+    display: inline-block; padding: 2px 9px; border-radius: 999px;
+    background: rgba(129,140,248,.1); border: 1px solid rgba(129,140,248,.25);
+    color: var(--accent2); font-family: 'Space Mono', monospace; font-size: .7rem;
+    animation: fadeIn .3s ease;
+  }
+
+  /* ── Toast ───────────────────────────────────────── */
+  #toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 12px 18px; border-radius: 8px;
+    font-family: 'Space Mono', monospace; font-size: .78rem;
+    transform: translateY(80px); opacity: 0;
+    transition: transform .3s, opacity .3s;
+    z-index: 9999;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+
+  /* ── Animations ──────────────────────────────────── */
+  @keyframes fadeIn  { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform: translateY(0); } }
+  @keyframes fadeUp  { from { opacity:0; transform: translateY(18px); } to { opacity:1; transform: translateY(0); } }
+  .fade-up { animation: fadeUp .4s ease both; }
+
+  .row-enter {
+    animation: fadeIn .35s ease both;
+  }
+
+  /* ── Empty state ─────────────────────────────────── */
+  #empty-state { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 56px 0; }
+
+  /* ── Scrollbar ───────────────────────────────────── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+</style>
+</head>
+
+<body class="grid-bg">
+<div style="position:relative; z-index:1;">
+
+<!-- ══════════════════════════════════════════════════════════════
+     HEADER
+══════════════════════════════════════════════════════════════ -->
+<header class="glass fade-up" style="border-bottom:1px solid var(--border); padding: 18px 32px;">
+  <div style="max-width:1400px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+    <div style="display:flex; align-items:center; gap:14px;">
+      <!-- Logo mark -->
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+        <rect width="36" height="36" rx="8" fill="rgba(110,231,183,.12)" stroke="rgba(110,231,183,.3)" stroke-width="1"/>
+        <circle cx="18" cy="18" r="9" stroke="#6ee7b7" stroke-width="1.5" fill="none"/>
+        <circle cx="18" cy="18" r="4" fill="#6ee7b7"/>
+        <line x1="18" y1="4" x2="18" y2="9" stroke="#6ee7b7" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="18" y1="27" x2="18" y2="32" stroke="#6ee7b7" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="4" y1="18" x2="9" y2="18" stroke="#6ee7b7" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="27" y1="18" x2="32" y2="18" stroke="#6ee7b7" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <div class="mono" style="font-size:1.15rem; font-weight:700; color:#fff; letter-spacing:.04em;">ChromeFetch</div>
+        <div class="mono" style="font-size:.68rem; color:var(--muted); letter-spacing:.08em;">EXTENSION INTELLIGENCE TOOL</div>
+      </div>
+    </div>
+    <div style="display:flex; gap:24px; align-items:center;">
+      <div id="stat-keywords" style="text-align:center;">
+        <div class="mono" style="font-size:1.3rem; color:var(--accent); font-weight:700;" id="stat-kw-count">—</div>
+        <div style="font-size:.65rem; color:var(--muted); letter-spacing:.07em; text-transform:uppercase;">Keywords</div>
+      </div>
+      <div id="stat-results" style="text-align:center;">
+        <div class="mono" style="font-size:1.3rem; color:var(--accent2); font-weight:700;" id="stat-res-count">—</div>
+        <div style="font-size:.65rem; color:var(--muted); letter-spacing:.07em; text-transform:uppercase;">Extensions</div>
+      </div>
+      <div id="stat-goldmines" style="text-align:center;">
+        <div class="mono" style="font-size:1.3rem; color:var(--gold); font-weight:700;" id="stat-gold-count">—</div>
+        <div style="font-size:.65rem; color:var(--muted); letter-spacing:.07em; text-transform:uppercase;">Goldmines</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ══════════════════════════════════════════════════════════════
+     MAIN
+══════════════════════════════════════════════════════════════ -->
+<main style="max-width:1400px; margin:0 auto; padding:32px 24px;">
+
+  <!-- Search panel -->
+  <div class="glass fade-up" style="border-radius:12px; padding:28px 32px; margin-bottom:28px; animation-delay:.05s;">
+    <div style="display:grid; grid-template-columns:1fr 140px 140px auto; gap:14px; align-items:end; flex-wrap:wrap;">
+
+      <div>
+        <label class="mono" style="display:block; font-size:.7rem; color:var(--muted); letter-spacing:.1em; text-transform:uppercase; margin-bottom:7px;">
+          Seed Keyword <span style="color:var(--border)">(optional — defaults to A–Z sweep)</span>
+        </label>
+        <input id="seed-input" class="search-input" type="text" placeholder="e.g. productivity, ai, dark mode…"
+          style="width:100%; padding:10px 14px; border-radius:8px; font-size:.9rem;" />
+      </div>
+
+      <div>
+        <label class="mono" style="display:block; font-size:.7rem; color:var(--muted); letter-spacing:.1em; text-transform:uppercase; margin-bottom:7px;">Max Keywords</label>
+        <input id="max-kw-input" class="search-input" type="number" value="8" min="1" max="50"
+          style="width:100%; padding:10px 14px; border-radius:8px; font-size:.9rem;" />
+      </div>
+
+      <div>
+        <label class="mono" style="display:block; font-size:.7rem; color:var(--muted); letter-spacing:.1em; text-transform:uppercase; margin-bottom:7px;">Filter Score ≥</label>
+        <input id="min-score-input" class="search-input" type="number" value="0" min="0" max="100"
+          style="width:100%; padding:10px 14px; border-radius:8px; font-size:.9rem;" />
+      </div>
+
+      <button id="run-btn" class="btn-run" style="padding:10px 22px; border-radius:8px; border:none; font-size:.88rem; cursor:pointer; white-space:nowrap; height:42px; align-self:end;">
+        ▶ Run Scan
+      </button>
+    </div>
+  </div>
+
+  <!-- Progress section -->
+  <div id="progress-section" class="glass fade-up" style="border-radius:12px; padding:22px 28px; margin-bottom:28px; display:none; animation-delay:.1s;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <div class="mono" style="font-size:.78rem; color:var(--accent); letter-spacing:.06em;">
+        SCANNING: <span id="progress-kw" style="color:#fff;"></span>
+      </div>
+      <div class="mono" style="font-size:.78rem; color:var(--muted);">
+        <span id="progress-n">0</span> / <span id="progress-total">0</span>
+      </div>
+    </div>
+    <div style="height:6px; background:var(--border); border-radius:99px; overflow:hidden;">
+      <div id="progress-bar-fill" style="height:100%; width:0%; border-radius:99px;"></div>
+    </div>
+    <div id="kw-chips" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:14px;"></div>
+  </div>
+
+  <!-- Results table panel -->
+  <div id="results-panel" class="glass fade-up" style="border-radius:12px; overflow:hidden; animation-delay:.15s;">
+    <!-- Toolbar -->
+    <div style="padding:16px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+      <div class="mono" style="font-size:.8rem; color:var(--accent); letter-spacing:.06em;">GOLDMINE REPORT</div>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <input id="filter-input" class="search-input" type="text" placeholder="Filter results…"
+          style="padding:6px 12px; border-radius:6px; font-size:.78rem; width:180px;" />
+        <button id="export-btn" class="mono" onclick="exportCSV()"
+          style="background:transparent; border:1px solid var(--border); color:var(--muted); padding:6px 14px; border-radius:6px; font-size:.72rem; cursor:pointer; letter-spacing:.05em; transition: color .2s, border-color .2s;">
+          ↓ Export CSV
+        </button>
+      </div>
+    </div>
+
+    <!-- Table wrapper -->
+    <div style="overflow-x:auto; max-height:62vh; overflow-y:auto;">
+      <table id="results-table">
+        <thead>
+          <tr>
+            <th data-col="goldmine_score">Score <span class="sort-arrow desc active" id="arrow-goldmine_score"></span></th>
+            <th data-col="name">Extension <span class="sort-arrow" id="arrow-name"></span></th>
+            <th data-col="wau">WAU <span class="sort-arrow" id="arrow-wau"></span></th>
+            <th data-col="rating">Rating <span class="sort-arrow" id="arrow-rating"></span></th>
+            <th data-col="review_count">Reviews <span class="sort-arrow" id="arrow-review_count"></span></th>
+            <th data-col="manifest_version">Manifest <span class="sort-arrow" id="arrow-manifest_version"></span></th>
+            <th data-col="last_updated">Last Updated <span class="sort-arrow" id="arrow-last_updated"></span></th>
+            <th>Traffic Est.</th>
+            <th>Keyword</th>
+          </tr>
+        </thead>
+        <tbody id="results-tbody">
+        </tbody>
+      </table>
+
+      <!-- Empty state -->
+      <div id="empty-state">
+        <svg width="52" height="52" viewBox="0 0 52 52" fill="none">
+          <circle cx="26" cy="26" r="25" stroke="var(--border)" stroke-width="1.5"/>
+          <circle cx="26" cy="22" r="8" stroke="var(--muted)" stroke-width="1.5" fill="none"/>
+          <path d="M14 40 C14 32 38 32 38 40" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+        </svg>
+        <div class="mono" style="color:var(--muted); font-size:.8rem; letter-spacing:.06em;">NO RESULTS YET — RUN A SCAN</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     MVVM JAVASCRIPT
+══════════════════════════════════════════════════════════════ -->
+<script>
+// ─────────────────────────────────────────────────────────────
+// MODEL
+// ─────────────────────────────────────────────────────────────
+const Model = {
+  results: [],          // raw ExtensionResult objects (enriched)
+  keywords: [],
+  sortCol: 'goldmine_score',
+  sortDir: 'desc',
+  filterText: '',
+  minScore: 0,
+  isRunning: false,
+
+  addResult(r)     { this.results.push(r); },
+  clearResults()   { this.results = []; this.keywords = []; },
+  setKeywords(kws) { this.keywords = kws; },
+
+  filtered() {
+    const q = this.filterText.toLowerCase();
+    return this.results.filter(r => {
+      if (r.goldmine_score < this.minScore) return false;
+      if (!q) return true;
+      return (r.name + r.keyword + r.url).toLowerCase().includes(q);
+    });
+  },
+
+  sorted() {
+    const col = this.sortCol;
+    const dir = this.sortDir === 'asc' ? 1 : -1;
+    return [...this.filtered()].sort((a, b) => {
+      let av = a[col] ?? -Infinity;
+      let bv = b[col] ?? -Infinity;
+      if (typeof av === 'string') av = av.toLowerCase();
+      if (typeof bv === 'string') bv = bv.toLowerCase();
+      return av < bv ? -dir : av > bv ? dir : 0;
+    });
+  },
+
+  goldmineCount() {
+    return this.results.filter(r => r.goldmine_score >= 60).length;
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// VIEW HELPERS
+// ─────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
+function scoreColor(s) {
+  if (s >= 70) return { bg: 'rgba(251,191,36,.15)', color: '#fbbf24', border: 'rgba(251,191,36,.4)' };
+  if (s >= 45) return { bg: 'rgba(110,231,183,.12)', color: '#6ee7b7', border: 'rgba(110,231,183,.3)' };
+  return { bg: 'rgba(100,116,139,.1)', color: '#64748b', border: 'var(--border)' };
+}
+
+function manifestBadge(v) {
+  if (v === 2) return `<span class="badge badge-v2">⚡ V2 ZOMBIE</span>`;
+  if (v === 3) return `<span class="badge badge-v3">✔ MV3</span>`;
+  return `<span class="badge badge-unk">? Unknown</span>`;
+}
+
+function starRating(r) {
+  if (r === null || r === undefined) return '<span style="color:var(--muted)">—</span>';
+  const full = Math.round(r);
+  const stars = '★'.repeat(full) + '☆'.repeat(5 - full);
+  return `<span class="star">${stars}</span> <span class="mono" style="font-size:.72rem;color:var(--muted)">${Number(r).toFixed(1)}</span>`;
+}
+
+function fmtWAU(n) {
+  if (!n) return '<span style="color:var(--muted)">—</span>';
+  if (n >= 1_000_000) return `<span class="mono" style="color:#f0abfc">${(n/1e6).toFixed(1)}M</span>`;
+  if (n >= 1_000)     return `<span class="mono" style="color:var(--accent2)">${(n/1e3).toFixed(0)}K</span>`;
+  return `<span class="mono">${n.toLocaleString()}</span>`;
+}
+
+function fmtTraffic(t) {
+  if (!t) return '—';
+  const fmt = n => n >= 1000 ? (n/1000).toFixed(0)+'K' : n;
+  return `<span class="mono" style="font-size:.7rem; color:var(--muted)">
+    <span style="color:var(--danger)">${fmt(t.worst_case)}</span> /
+    <span style="color:var(--accent)">${fmt(t.probable)}</span> /
+    <span style="color:#86efac">${fmt(t.best_case)}</span>
+  </span>`;
+}
+
+function buildRow(r) {
+  const sc = scoreColor(r.goldmine_score);
+  const tr = document.createElement('tr');
+  tr.className = 'row-enter';
+  tr.innerHTML = `
+    <td>
+      <span class="score-pill" style="background:${sc.bg};color:${sc.color};border:1px solid ${sc.border};">
+        ${r.goldmine_score}
+      </span>
+    </td>
+    <td>
+      <a href="${r.url}" target="_blank" rel="noopener"
+         style="color:#fff; font-weight:600; text-decoration:none; hover:underline; max-width:220px; display:inline-block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"
+         title="${r.name}">
+        ${r.name}
+      </a>
+    </td>
+    <td>${fmtWAU(r.wau)}</td>
+    <td>${starRating(r.rating)}</td>
+    <td><span class="mono" style="color:var(--muted); font-size:.78rem">${r.review_count ? r.review_count.toLocaleString() : '—'}</span></td>
+    <td>${manifestBadge(r.manifest_version)}</td>
+    <td><span class="mono" style="font-size:.75rem; color:var(--muted)">${r.last_updated || '—'}</span></td>
+    <td>${fmtTraffic(r.monthly_traffic)}</td>
+    <td><span class="kw-chip">${r.keyword}</span></td>
+  `;
+  return tr;
+}
+
+// ─────────────────────────────────────────────────────────────
+// VIEW  (renders from Model)
+// ─────────────────────────────────────────────────────────────
+const View = {
+  renderTable() {
+    const tbody = $('results-tbody');
+    tbody.innerHTML = '';
+    const rows = Model.sorted();
+    $('empty-state').style.display = rows.length ? 'none' : 'flex';
+    rows.forEach(r => tbody.appendChild(buildRow(r)));
+
+    // Stats
+    $('stat-res-count').textContent = Model.results.length || '—';
+    $('stat-gold-count').textContent = Model.results.length ? Model.goldmineCount() : '—';
+  },
+
+  renderSortArrows() {
+    document.querySelectorAll('.sort-arrow').forEach(el => {
+      const col = el.id.replace('arrow-', '');
+      el.className = 'sort-arrow' + (col === Model.sortCol ? ' active ' + Model.sortDir : '');
+    });
+  },
+
+  setProgress(pct, keyword, n, total) {
+    $('progress-bar-fill').style.width = pct + '%';
+    $('progress-kw').textContent = keyword;
+    $('progress-n').textContent = n;
+    $('progress-total').textContent = total;
+  },
+
+  addKeywordChip(kw) {
+    const chip = document.createElement('span');
+    chip.className = 'kw-chip';
+    chip.textContent = kw;
+    $('kw-chips').appendChild(chip);
+  },
+
+  showProgress(show) {
+    $('progress-section').style.display = show ? 'block' : 'none';
+    if (!show) $('kw-chips').innerHTML = '';
+  },
+
+  setRunning(running) {
+    const btn = $('run-btn');
+    btn.disabled = running;
+    btn.textContent = running ? '⏳ Scanning…' : '▶ Run Scan';
+    Model.isRunning = running;
+  },
+
+  toast(msg, ms = 3000) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), ms);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// VIEW-MODEL
+// ─────────────────────────────────────────────────────────────
+const ViewModel = {
+  async runScan() {
+    if (Model.isRunning) return;
+
+    const seed      = $('seed-input').value.trim() || null;
+    const maxKw     = parseInt($('max-kw-input').value) || 8;
+    Model.minScore  = parseInt($('min-score-input').value) || 0;
+
+    Model.clearResults();
+    View.setRunning(true);
+    View.showProgress(true);
+    View.renderTable();
+    $('stat-kw-count').textContent = '…';
+
+    try {
+      const response = await fetch('/api/scrape', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seed, max_keywords: maxKw }),
+      });
+
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+      const reader  = response.body.getReader();
+      const decoder = new TextDecoder();
+      let   buffer  = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        // Split on double-newlines (SSE event separator)
+        const events = buffer.split('\n\n');
+        buffer = events.pop(); // keep incomplete tail
+
+        for (const evt of events) {
+          const line = evt.replace(/^data:\s*/, '').trim();
+          if (!line) continue;
+          try {
+            const msg = JSON.parse(line);
+            this.handleEvent(msg);
+          } catch (_) { /* skip malformed */ }
+        }
+      }
+    } catch (err) {
+      View.toast('⚠ ' + err.message);
+    } finally {
+      View.setRunning(false);
+      View.showProgress(false);
+      View.renderTable();
+    }
+  },
+
+  handleEvent(msg) {
+    switch (msg.type) {
+      case 'keywords':
+        Model.setKeywords(msg.data);
+        $('stat-kw-count').textContent = msg.data.length;
+        msg.data.forEach(kw => View.addKeywordChip(kw));
+        break;
+
+      case 'progress': {
+        const p = msg.data;
+        const pct = Math.round((p.completed / p.total_keywords) * 100);
+        View.setProgress(pct, p.current_keyword, p.completed, p.total_keywords);
+        break;
+      }
+
+      case 'result':
+        Model.addResult(msg.data);
+        // Live-append row without full re-render
+        const tbody = $('results-tbody');
+        $('empty-state').style.display = 'none';
+        const tr = buildRow(msg.data);
+        tbody.insertBefore(tr, tbody.firstChild); // newest first live
+        $('stat-res-count').textContent = Model.results.length;
+        $('stat-gold-count').textContent = Model.goldmineCount();
+        break;
+
+      case 'done':
+        View.toast(`✔ Done — ${msg.data.total} extensions found`);
+        View.renderTable(); // final sorted render
+        break;
+
+      case 'error':
+        View.toast('⚠ Error: ' + msg.data.message);
+        break;
+    }
+  },
+
+  sortBy(col) {
+    if (Model.sortCol === col) {
+      Model.sortDir = Model.sortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      Model.sortCol = col;
+      Model.sortDir = 'desc';
+    }
+    View.renderSortArrows();
+    View.renderTable();
+  },
+
+  onFilterChange(val) {
+    Model.filterText = val;
+    View.renderTable();
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// WIRE EVENTS
+// ─────────────────────────────────────────────────────────────
+$('run-btn').addEventListener('click', () => ViewModel.runScan());
+$('seed-input').addEventListener('keydown', e => { if (e.key === 'Enter') ViewModel.runScan(); });
+$('filter-input').addEventListener('input', e => ViewModel.onFilterChange(e.target.value));
+
+document.querySelectorAll('#results-table thead th[data-col]').forEach(th => {
+  th.addEventListener('click', () => ViewModel.sortBy(th.dataset.col));
+});
+
+// Initial arrow state
+View.renderSortArrows();
+
+// ─────────────────────────────────────────────────────────────
+// CSV EXPORT
+// ─────────────────────────────────────────────────────────────
+function exportCSV() {
+  if (!Model.results.length) { View.toast('No data to export'); return; }
+  const headers = ['Name','URL','WAU','Rating','Reviews','Manifest','LastUpdated','GoldmineScore','Traffic_Worst','Traffic_Probable','Traffic_Best','Keyword'];
+  const rows = Model.sorted().map(r => [
+    `"${r.name.replace(/"/g,'""')}"`,
+    r.url,
+    r.wau,
+    r.rating ?? '',
+    r.review_count,
+    r.manifest_version ?? '',
+    r.last_updated ?? '',
+    r.goldmine_score,
+    r.monthly_traffic?.worst_case ?? '',
+    r.monthly_traffic?.probable ?? '',
+    r.monthly_traffic?.best_case ?? '',
+    `"${r.keyword}"`,
+  ].join(','));
+
+  const csv = [headers.join(','), ...rows].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = 'chromefetch_report.csv'; a.click();
+  URL.revokeObjectURL(url);
+  View.toast('✔ CSV exported');
+}
+</script>
+</body>
+</html>

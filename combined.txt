@@ -1,0 +1,1486 @@
+================ TREE ===================
+.
+|-- combined.txt
+|-- index.html
+|-- main.py
+|-- models.py
+|-- __pycache__
+|   |-- main.cpython-311.pyc
+|   |-- models.cpython-311.pyc
+|   `-- scraper.cpython-311.pyc
+|-- README.md
+|-- requirements.txt
+|-- run.py
+`-- scraper.py
+
+2 directories, 11 files
+
+================ FILES ==================
+================ /home/ahmed/workspace/chrome_fetch/index.html ================
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ChromeFetch — Chrome Extension Intelligence</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+<style>
+  :root {
+    --bg:        #09090f;
+    --surface:   #12121c;
+    --border:    #1e1e2e;
+    --accent:    #6ee7b7;       /* emerald-300 */
+    --accent2:   #818cf8;       /* indigo-400  */
+    --danger:    #f87171;       /* red-400     */
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --gold:      #fbbf24;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Noise overlay ───────────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0;
+  }
+
+  .glass {
+    background: rgba(18,18,28,0.85);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+  }
+
+  /* ── Header grid lines ───────────────────────────── */
+  .grid-bg {
+    background-image:
+      linear-gradient(rgba(110,231,183,.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(110,231,183,.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  /* ── Typography ──────────────────────────────────── */
+  .mono { font-family: 'Space Mono', monospace; }
+
+  /* ── Search input ────────────────────────────────── */
+  .search-input {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .search-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(110,231,183,.15);
+  }
+  .search-input::placeholder { color: var(--muted); }
+
+  /* ── CTA Button ──────────────────────────────────── */
+  .btn-run {
+    background: var(--accent);
+    color: #09090f;
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    letter-spacing: .05em;
+    transition: transform .15s, box-shadow .15s, background .15s;
+    position: relative; overflow: hidden;
+  }
+  .btn-run:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 0 24px rgba(110,231,183,.4);
+  }
+  .btn-run:active:not(:disabled) { transform: translateY(0); }
+  .btn-run:disabled { background: var(--muted); cursor: not-allowed; }
+  .btn-run::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,.15) 50%, transparent 70%);
+    transform: translateX(-100%);
+    transition: transform .4s;
+  }
+  .btn-run:hover::after { transform: translateX(100%); }
+
+  /* ── Progress bar ────────────────────────────────── */
+  #progress-bar-fill {
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width .4s ease;
+    position: relative; overflow: hidden;
+  }
+  #progress-bar-fill::after {
+    content: '';
+    position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
+    background: rgba(255,255,255,.25);
+    animation: shimmer 1.4s infinite;
+  }
+  @keyframes shimmer { to { left: 120%; } }
+
+  /* ── Table ───────────────────────────────────────── */
+  #results-table { border-collapse: separate; border-spacing: 0; width: 100%; }
+  #results-table thead th {
+    background: var(--surface);
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+    font-size: .72rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    padding: .75rem 1rem;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    position: sticky; top: 0; z-index: 10;
+  }
+  #results-table thead th:hover { color: #fff; }
+  #results-table tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background .15s;
+  }
+  #results-table tbody tr:hover { background: rgba(110,231,183,.04); }
+  #results-table td {
+    padding: .7rem 1rem;
+    font-size: .83rem;
+    vertical-align: middle;
+  }
+  .sort-arrow { display: inline-block; margin-left: 4px; opacity: .4; }
+  .sort-arrow.asc::after  { content: '▲'; }
+  .sort-arrow.desc::after { content: '▼'; }
+  .sort-arrow.active { opacity: 1; color: var(--accent); }
+
+  /* ── Badges ──────────────────────────────────────── */
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 4px;
+    font-family: 'Space Mono', monospace; font-size: .68rem; font-weight: 700;
+    letter-spacing: .04em;
+  }
+  .badge-v2  { background: rgba(248,113,113,.15); color: var(--danger);  border: 1px solid rgba(248,113,113,.3); }
+  .badge-v3  { background: rgba(110,231,183,.12); color: var(--accent);  border: 1px solid rgba(110,231,183,.3); }
+  .badge-unk { background: rgba(100,116,139,.1);  color: var(--muted);   border: 1px solid var(--border); }
+
+  /* ── Goldmine score pill ─────────────────────────── */
+  .score-pill {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 40px; height: 24px; border-radius: 6px;
+    font-family: 'Space Mono', monospace; font-size: .75rem; font-weight: 700;
+  }
+
+  /* ── Stars ───────────────────────────────────────── */
+  .star { color: var(--gold); }
+
+  /* ── Keyword chips ───────────────────────────────── */
+  .kw-chip {
+    display: inline-block; padding: 2px 9px; border-radius: 999px;
+    background: rgba(129,140,248,.1); border: 1px solid rgba(129,140,248,.25);
+    color: var(--accent2); font-family: 'Space Mono', monospace; font-size: .7rem;
+    animation: fadeIn .3s ease;
+  }
+
+  /* ── Toast ───────────────────────────────────────── */
+  #toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 12px 18px; border-radius: 8px;
+    font-family: 'Space Mono', monospace; font-size: .78rem;
+    transform: translateY(80px); opacity: 0;
+    transition: transform .3s, opacity .3s;
+    z-index: 9999;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+
+  /* ── Animations ──────────────────────────────────── */
+  @keyframes fadeIn  { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform: translateY(0); } }
+  @keyframes fadeUp  { from { opacity:0; transform: translateY(18px); } to { opacity:1; transform: translateY(0); } }
+  .fade-up { animation: fadeUp .4s ease both; }
+
+  .row-enter {
+    animation: fadeIn .35s ease both;
+  }
+
+  /* ── Empty state ─────────────────────────────────── */
+  #empty-state { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 56px 0; }
+
+  /* ── Scrollbar ───────────────────────────────────── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+</style>
+</head>
+
+<body class="grid-bg">
+<div style="position:relative; z-index:1;">
+
+<!-- ══════════════════════════════════════════════════════════════
+     HEADER
+══════════════════════════════════════════════════════════════ -->
+<header class="glass fade-up" style="border-bottom:1px solid var(--border); padding: 18px 32px;">
+  <div style="max-width:1400px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+    <div style="display:flex; align-items:center; gap:14px;">
+      <!-- Logo mark -->
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+        <rect width="36" height="36" rx="8" fill="rgba(110,231,183,.12)" stroke="rgba(110,231,183,.3)" stroke-width="1"/>
+        <circle cx="18" cy="18" r="9" stroke="#6ee7b7" stroke-width="1.5" fill="none"/>
+        <circle cx="18" cy="18" r="4" fill="#6ee7b7"/>
+        <line x1="18" y1="4" x2="18" y2="9" stroke="#6ee7b7" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="18" y1="27" x2="18" y2="32" stroke="#6ee7b7" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="4" y1="18" x2="9" y2="18" stroke="#6ee7b7" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="27" y1="18" x2="32" y2="18" stroke="#6ee7b7" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <div class="mono" style="font-size:1.15rem; font-weight:700; color:#fff; letter-spacing:.04em;">ChromeFetch</div>
+        <div class="mono" style="font-size:.68rem; color:var(--muted); letter-spacing:.08em;">EXTENSION INTELLIGENCE TOOL</div>
+      </div>
+    </div>
+    <div style="display:flex; gap:24px; align-items:center;">
+      <div id="stat-keywords" style="text-align:center;">
+        <div class="mono" style="font-size:1.3rem; color:var(--accent); font-weight:700;" id="stat-kw-count">—</div>
+        <div style="font-size:.65rem; color:var(--muted); letter-spacing:.07em; text-transform:uppercase;">Keywords</div>
+      </div>
+      <div id="stat-results" style="text-align:center;">
+        <div class="mono" style="font-size:1.3rem; color:var(--accent2); font-weight:700;" id="stat-res-count">—</div>
+        <div style="font-size:.65rem; color:var(--muted); letter-spacing:.07em; text-transform:uppercase;">Extensions</div>
+      </div>
+      <div id="stat-goldmines" style="text-align:center;">
+        <div class="mono" style="font-size:1.3rem; color:var(--gold); font-weight:700;" id="stat-gold-count">—</div>
+        <div style="font-size:.65rem; color:var(--muted); letter-spacing:.07em; text-transform:uppercase;">Goldmines</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ══════════════════════════════════════════════════════════════
+     MAIN
+══════════════════════════════════════════════════════════════ -->
+<main style="max-width:1400px; margin:0 auto; padding:32px 24px;">
+
+  <!-- Search panel -->
+  <div class="glass fade-up" style="border-radius:12px; padding:28px 32px; margin-bottom:28px; animation-delay:.05s;">
+    <div style="display:grid; grid-template-columns:1fr 140px 140px auto; gap:14px; align-items:end; flex-wrap:wrap;">
+
+      <div>
+        <label class="mono" style="display:block; font-size:.7rem; color:var(--muted); letter-spacing:.1em; text-transform:uppercase; margin-bottom:7px;">
+          Seed Keyword <span style="color:var(--border)">(optional — defaults to A–Z sweep)</span>
+        </label>
+        <input id="seed-input" class="search-input" type="text" placeholder="e.g. productivity, ai, dark mode…"
+          style="width:100%; padding:10px 14px; border-radius:8px; font-size:.9rem;" />
+      </div>
+
+      <div>
+        <label class="mono" style="display:block; font-size:.7rem; color:var(--muted); letter-spacing:.1em; text-transform:uppercase; margin-bottom:7px;">Max Keywords</label>
+        <input id="max-kw-input" class="search-input" type="number" value="8" min="1" max="50"
+          style="width:100%; padding:10px 14px; border-radius:8px; font-size:.9rem;" />
+      </div>
+
+      <div>
+        <label class="mono" style="display:block; font-size:.7rem; color:var(--muted); letter-spacing:.1em; text-transform:uppercase; margin-bottom:7px;">Filter Score ≥</label>
+        <input id="min-score-input" class="search-input" type="number" value="0" min="0" max="100"
+          style="width:100%; padding:10px 14px; border-radius:8px; font-size:.9rem;" />
+      </div>
+
+      <button id="run-btn" class="btn-run" style="padding:10px 22px; border-radius:8px; border:none; font-size:.88rem; cursor:pointer; white-space:nowrap; height:42px; align-self:end;">
+        ▶ Run Scan
+      </button>
+    </div>
+  </div>
+
+  <!-- Progress section -->
+  <div id="progress-section" class="glass fade-up" style="border-radius:12px; padding:22px 28px; margin-bottom:28px; display:none; animation-delay:.1s;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <div class="mono" style="font-size:.78rem; color:var(--accent); letter-spacing:.06em;">
+        SCANNING: <span id="progress-kw" style="color:#fff;"></span>
+      </div>
+      <div class="mono" style="font-size:.78rem; color:var(--muted);">
+        <span id="progress-n">0</span> / <span id="progress-total">0</span>
+      </div>
+    </div>
+    <div style="height:6px; background:var(--border); border-radius:99px; overflow:hidden;">
+      <div id="progress-bar-fill" style="height:100%; width:0%; border-radius:99px;"></div>
+    </div>
+    <div id="kw-chips" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:14px;"></div>
+  </div>
+
+  <!-- Results table panel -->
+  <div id="results-panel" class="glass fade-up" style="border-radius:12px; overflow:hidden; animation-delay:.15s;">
+    <!-- Toolbar -->
+    <div style="padding:16px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+      <div class="mono" style="font-size:.8rem; color:var(--accent); letter-spacing:.06em;">GOLDMINE REPORT</div>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <input id="filter-input" class="search-input" type="text" placeholder="Filter results…"
+          style="padding:6px 12px; border-radius:6px; font-size:.78rem; width:180px;" />
+        <button id="export-btn" class="mono" onclick="exportCSV()"
+          style="background:transparent; border:1px solid var(--border); color:var(--muted); padding:6px 14px; border-radius:6px; font-size:.72rem; cursor:pointer; letter-spacing:.05em; transition: color .2s, border-color .2s;">
+          ↓ Export CSV
+        </button>
+      </div>
+    </div>
+
+    <!-- Table wrapper -->
+    <div style="overflow-x:auto; max-height:62vh; overflow-y:auto;">
+      <table id="results-table">
+        <thead>
+          <tr>
+            <th data-col="goldmine_score">Score <span class="sort-arrow desc active" id="arrow-goldmine_score"></span></th>
+            <th data-col="name">Extension <span class="sort-arrow" id="arrow-name"></span></th>
+            <th data-col="wau">WAU <span class="sort-arrow" id="arrow-wau"></span></th>
+            <th data-col="rating">Rating <span class="sort-arrow" id="arrow-rating"></span></th>
+            <th data-col="review_count">Reviews <span class="sort-arrow" id="arrow-review_count"></span></th>
+            <th data-col="manifest_version">Manifest <span class="sort-arrow" id="arrow-manifest_version"></span></th>
+            <th data-col="last_updated">Last Updated <span class="sort-arrow" id="arrow-last_updated"></span></th>
+            <th>Traffic Est.</th>
+            <th>Keyword</th>
+          </tr>
+        </thead>
+        <tbody id="results-tbody">
+        </tbody>
+      </table>
+
+      <!-- Empty state -->
+      <div id="empty-state">
+        <svg width="52" height="52" viewBox="0 0 52 52" fill="none">
+          <circle cx="26" cy="26" r="25" stroke="var(--border)" stroke-width="1.5"/>
+          <circle cx="26" cy="22" r="8" stroke="var(--muted)" stroke-width="1.5" fill="none"/>
+          <path d="M14 40 C14 32 38 32 38 40" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+        </svg>
+        <div class="mono" style="color:var(--muted); font-size:.8rem; letter-spacing:.06em;">NO RESULTS YET — RUN A SCAN</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     MVVM JAVASCRIPT
+══════════════════════════════════════════════════════════════ -->
+<script>
+// ─────────────────────────────────────────────────────────────
+// MODEL
+// ─────────────────────────────────────────────────────────────
+const Model = {
+  results: [],          // raw ExtensionResult objects (enriched)
+  keywords: [],
+  sortCol: 'goldmine_score',
+  sortDir: 'desc',
+  filterText: '',
+  minScore: 0,
+  isRunning: false,
+
+  addResult(r)     { this.results.push(r); },
+  clearResults()   { this.results = []; this.keywords = []; },
+  setKeywords(kws) { this.keywords = kws; },
+
+  filtered() {
+    const q = this.filterText.toLowerCase();
+    return this.results.filter(r => {
+      if (r.goldmine_score < this.minScore) return false;
+      if (!q) return true;
+      return (r.name + r.keyword + r.url).toLowerCase().includes(q);
+    });
+  },
+
+  sorted() {
+    const col = this.sortCol;
+    const dir = this.sortDir === 'asc' ? 1 : -1;
+    return [...this.filtered()].sort((a, b) => {
+      let av = a[col] ?? -Infinity;
+      let bv = b[col] ?? -Infinity;
+      if (typeof av === 'string') av = av.toLowerCase();
+      if (typeof bv === 'string') bv = bv.toLowerCase();
+      return av < bv ? -dir : av > bv ? dir : 0;
+    });
+  },
+
+  goldmineCount() {
+    return this.results.filter(r => r.goldmine_score >= 60).length;
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// VIEW HELPERS
+// ─────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
+function scoreColor(s) {
+  if (s >= 70) return { bg: 'rgba(251,191,36,.15)', color: '#fbbf24', border: 'rgba(251,191,36,.4)' };
+  if (s >= 45) return { bg: 'rgba(110,231,183,.12)', color: '#6ee7b7', border: 'rgba(110,231,183,.3)' };
+  return { bg: 'rgba(100,116,139,.1)', color: '#64748b', border: 'var(--border)' };
+}
+
+function manifestBadge(v) {
+  if (v === 2) return `<span class="badge badge-v2">⚡ V2 ZOMBIE</span>`;
+  if (v === 3) return `<span class="badge badge-v3">✔ MV3</span>`;
+  return `<span class="badge badge-unk">? Unknown</span>`;
+}
+
+function starRating(r) {
+  if (r === null || r === undefined) return '<span style="color:var(--muted)">—</span>';
+  const full = Math.round(r);
+  const stars = '★'.repeat(full) + '☆'.repeat(5 - full);
+  return `<span class="star">${stars}</span> <span class="mono" style="font-size:.72rem;color:var(--muted)">${Number(r).toFixed(1)}</span>`;
+}
+
+function fmtWAU(n) {
+  if (!n) return '<span style="color:var(--muted)">—</span>';
+  if (n >= 1_000_000) return `<span class="mono" style="color:#f0abfc">${(n/1e6).toFixed(1)}M</span>`;
+  if (n >= 1_000)     return `<span class="mono" style="color:var(--accent2)">${(n/1e3).toFixed(0)}K</span>`;
+  return `<span class="mono">${n.toLocaleString()}</span>`;
+}
+
+function fmtTraffic(t) {
+  if (!t) return '—';
+  const fmt = n => n >= 1000 ? (n/1000).toFixed(0)+'K' : n;
+  return `<span class="mono" style="font-size:.7rem; color:var(--muted)">
+    <span style="color:var(--danger)">${fmt(t.worst_case)}</span> /
+    <span style="color:var(--accent)">${fmt(t.probable)}</span> /
+    <span style="color:#86efac">${fmt(t.best_case)}</span>
+  </span>`;
+}
+
+function buildRow(r) {
+  const sc = scoreColor(r.goldmine_score);
+  const tr = document.createElement('tr');
+  tr.className = 'row-enter';
+  tr.innerHTML = `
+    <td>
+      <span class="score-pill" style="background:${sc.bg};color:${sc.color};border:1px solid ${sc.border};">
+        ${r.goldmine_score}
+      </span>
+    </td>
+    <td>
+      <a href="${r.url}" target="_blank" rel="noopener"
+         style="color:#fff; font-weight:600; text-decoration:none; hover:underline; max-width:220px; display:inline-block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"
+         title="${r.name}">
+        ${r.name}
+      </a>
+    </td>
+    <td>${fmtWAU(r.wau)}</td>
+    <td>${starRating(r.rating)}</td>
+    <td><span class="mono" style="color:var(--muted); font-size:.78rem">${r.review_count ? r.review_count.toLocaleString() : '—'}</span></td>
+    <td>${manifestBadge(r.manifest_version)}</td>
+    <td><span class="mono" style="font-size:.75rem; color:var(--muted)">${r.last_updated || '—'}</span></td>
+    <td>${fmtTraffic(r.monthly_traffic)}</td>
+    <td><span class="kw-chip">${r.keyword}</span></td>
+  `;
+  return tr;
+}
+
+// ─────────────────────────────────────────────────────────────
+// VIEW  (renders from Model)
+// ─────────────────────────────────────────────────────────────
+const View = {
+  renderTable() {
+    const tbody = $('results-tbody');
+    tbody.innerHTML = '';
+    const rows = Model.sorted();
+    $('empty-state').style.display = rows.length ? 'none' : 'flex';
+    rows.forEach(r => tbody.appendChild(buildRow(r)));
+
+    // Stats
+    $('stat-res-count').textContent = Model.results.length || '—';
+    $('stat-gold-count').textContent = Model.results.length ? Model.goldmineCount() : '—';
+  },
+
+  renderSortArrows() {
+    document.querySelectorAll('.sort-arrow').forEach(el => {
+      const col = el.id.replace('arrow-', '');
+      el.className = 'sort-arrow' + (col === Model.sortCol ? ' active ' + Model.sortDir : '');
+    });
+  },
+
+  setProgress(pct, keyword, n, total) {
+    $('progress-bar-fill').style.width = pct + '%';
+    $('progress-kw').textContent = keyword;
+    $('progress-n').textContent = n;
+    $('progress-total').textContent = total;
+  },
+
+  addKeywordChip(kw) {
+    const chip = document.createElement('span');
+    chip.className = 'kw-chip';
+    chip.textContent = kw;
+    $('kw-chips').appendChild(chip);
+  },
+
+  showProgress(show) {
+    $('progress-section').style.display = show ? 'block' : 'none';
+    if (!show) $('kw-chips').innerHTML = '';
+  },
+
+  setRunning(running) {
+    const btn = $('run-btn');
+    btn.disabled = running;
+    btn.textContent = running ? '⏳ Scanning…' : '▶ Run Scan';
+    Model.isRunning = running;
+  },
+
+  toast(msg, ms = 3000) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), ms);
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// VIEW-MODEL
+// ─────────────────────────────────────────────────────────────
+const ViewModel = {
+  async runScan() {
+    if (Model.isRunning) return;
+
+    const seed      = $('seed-input').value.trim() || null;
+    const maxKw     = parseInt($('max-kw-input').value) || 8;
+    Model.minScore  = parseInt($('min-score-input').value) || 0;
+
+    Model.clearResults();
+    View.setRunning(true);
+    View.showProgress(true);
+    View.renderTable();
+    $('stat-kw-count').textContent = '…';
+
+    try {
+      const response = await fetch('/api/scrape', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seed, max_keywords: maxKw }),
+      });
+
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+      const reader  = response.body.getReader();
+      const decoder = new TextDecoder();
+      let   buffer  = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        // Split on double-newlines (SSE event separator)
+        const events = buffer.split('\n\n');
+        buffer = events.pop(); // keep incomplete tail
+
+        for (const evt of events) {
+          const line = evt.replace(/^data:\s*/, '').trim();
+          if (!line) continue;
+          try {
+            const msg = JSON.parse(line);
+            this.handleEvent(msg);
+          } catch (_) { /* skip malformed */ }
+        }
+      }
+    } catch (err) {
+      View.toast('⚠ ' + err.message);
+    } finally {
+      View.setRunning(false);
+      View.showProgress(false);
+      View.renderTable();
+    }
+  },
+
+  handleEvent(msg) {
+    switch (msg.type) {
+      case 'keywords':
+        Model.setKeywords(msg.data);
+        $('stat-kw-count').textContent = msg.data.length;
+        msg.data.forEach(kw => View.addKeywordChip(kw));
+        break;
+
+      case 'progress': {
+        const p = msg.data;
+        const pct = Math.round((p.completed / p.total_keywords) * 100);
+        View.setProgress(pct, p.current_keyword, p.completed, p.total_keywords);
+        break;
+      }
+
+      case 'result':
+        Model.addResult(msg.data);
+        // Live-append row without full re-render
+        const tbody = $('results-tbody');
+        $('empty-state').style.display = 'none';
+        const tr = buildRow(msg.data);
+        tbody.insertBefore(tr, tbody.firstChild); // newest first live
+        $('stat-res-count').textContent = Model.results.length;
+        $('stat-gold-count').textContent = Model.goldmineCount();
+        break;
+
+      case 'done':
+        View.toast(`✔ Done — ${msg.data.total} extensions found`);
+        View.renderTable(); // final sorted render
+        break;
+
+      case 'error':
+        View.toast('⚠ Error: ' + msg.data.message);
+        break;
+    }
+  },
+
+  sortBy(col) {
+    if (Model.sortCol === col) {
+      Model.sortDir = Model.sortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      Model.sortCol = col;
+      Model.sortDir = 'desc';
+    }
+    View.renderSortArrows();
+    View.renderTable();
+  },
+
+  onFilterChange(val) {
+    Model.filterText = val;
+    View.renderTable();
+  }
+};
+
+// ─────────────────────────────────────────────────────────────
+// WIRE EVENTS
+// ─────────────────────────────────────────────────────────────
+$('run-btn').addEventListener('click', () => ViewModel.runScan());
+$('seed-input').addEventListener('keydown', e => { if (e.key === 'Enter') ViewModel.runScan(); });
+$('filter-input').addEventListener('input', e => ViewModel.onFilterChange(e.target.value));
+
+document.querySelectorAll('#results-table thead th[data-col]').forEach(th => {
+  th.addEventListener('click', () => ViewModel.sortBy(th.dataset.col));
+});
+
+// Initial arrow state
+View.renderSortArrows();
+
+// ─────────────────────────────────────────────────────────────
+// CSV EXPORT
+// ─────────────────────────────────────────────────────────────
+function exportCSV() {
+  if (!Model.results.length) { View.toast('No data to export'); return; }
+  const headers = ['Name','URL','WAU','Rating','Reviews','Manifest','LastUpdated','GoldmineScore','Traffic_Worst','Traffic_Probable','Traffic_Best','Keyword'];
+  const rows = Model.sorted().map(r => [
+    `"${r.name.replace(/"/g,'""')}"`,
+    r.url,
+    r.wau,
+    r.rating ?? '',
+    r.review_count,
+    r.manifest_version ?? '',
+    r.last_updated ?? '',
+    r.goldmine_score,
+    r.monthly_traffic?.worst_case ?? '',
+    r.monthly_traffic?.probable ?? '',
+    r.monthly_traffic?.best_case ?? '',
+    `"${r.keyword}"`,
+  ].join(','));
+
+  const csv = [headers.join(','), ...rows].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = 'chromefetch_report.csv'; a.click();
+  URL.revokeObjectURL(url);
+  View.toast('✔ CSV exported');
+}
+</script>
+</body>
+</html>
+
+================ /home/ahmed/workspace/chrome_fetch/scraper.py ================
+"""
+scraper.py  –  ChromeFetch Service Layer
+-----------------------------------------
+Implements:
+  • KeywordService  – expand a seed via Google Suggest
+  • ExtensionScraperService – scrape Chrome Web Store per keyword
+Uses Playwright for JS-rendered pages with a BS4 fallback.
+"""
+
+import asyncio
+import re
+import math
+import logging
+from typing import AsyncGenerator
+from datetime import datetime
+
+import httpx
+from models import ExtensionResult, ScrapeProgress
+
+logger = logging.getLogger("chromefetch.scraper")
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 1.  KEYWORD SERVICE
+# ─────────────────────────────────────────────────────────────────────────────
+
+SUGGEST_URL = (
+    "https://suggestqueries.google.com/complete/search"
+    "?client=chrome-omni&q={keyword}"
+)
+
+
+class KeywordService:
+    """Generate keyword candidates via Google Suggest."""
+
+    async def expand(self, seed: str | None, max_keywords: int) -> list[str]:
+        seeds = [seed] if seed else [c for c in "abcdefghijklmnopqrstuvwxyz"]
+        keywords: list[str] = []
+
+        async with httpx.AsyncClient(timeout=10) as client:
+            for s in seeds:
+                if len(keywords) >= max_keywords:
+                    break
+                try:
+                    resp = await client.get(
+                        SUGGEST_URL.format(keyword=s),
+                        headers={"User-Agent": "Mozilla/5.0"},
+                    )
+                    data = resp.json()
+                    suggestions: list[str] = data[1] if len(data) > 1 else []
+                    for kw in suggestions:
+                        # ── FIX: skip URL-shaped suggestions ──────────────
+                        if not kw:
+                            continue
+                        if kw.startswith("http://") or kw.startswith("https://"):
+                            continue
+                        if kw not in keywords:
+                            keywords.append(kw)
+                            if len(keywords) >= max_keywords:
+                                break
+                except Exception as exc:
+                    logger.warning("Suggest failed for '%s': %s", s, exc)
+                    if s not in keywords and not s.startswith("http"):
+                        keywords.append(s)
+
+        if not keywords:
+            keywords = [seed or "chrome extension"]
+
+        return keywords[:max_keywords]
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 2.  HELPERS
+# ─────────────────────────────────────────────────────────────────────────────
+
+STORE_SEARCH = "https://chromewebstore.google.com/search/{query}"
+
+# ── Regex patterns ─────────────────────────────────────────────────────────
+# CWS renders user counts as "400,000+ users" or "1M+ users" or "12,345 users"
+_WAU_PATTERN = re.compile(
+    r"([\d,]+(?:\.\d+)?)\s*([KkMm])?\+?\s*(?:weekly\s+)?(?:active\s+)?users?",
+    re.I,
+)
+_RATING_PATTERN = re.compile(r"([\d.]+)\s*(?:out\s*of\s*5|stars?)", re.I)
+_REVIEW_PATTERN = re.compile(r"([\d,]+)\s*ratings?", re.I)
+_MV_PATTERN = re.compile(r"manifest[\s_]?v?(\d)", re.I)
+_DATE_PATTERNS = [
+    re.compile(r"(\w+ \d{1,2},\s*\d{4})"),
+    re.compile(r"(\d{4}-\d{2}-\d{2})"),
+]
+
+# Extension IDs are 32-char lowercase strings
+_EXT_ID_PATTERN = re.compile(r"/detail/[^/]+/([a-z]{32})")
+
+
+def _parse_wau(text: str) -> int:
+    m = _WAU_PATTERN.search(text)
+    if not m:
+        return 0
+    num_str = m.group(1).replace(",", "")
+    multiplier = m.group(2) or ""
+    try:
+        num = float(num_str)
+        if multiplier.upper() == "K":
+            num *= 1_000
+        elif multiplier.upper() == "M":
+            num *= 1_000_000
+        return int(num)
+    except ValueError:
+        return 0
+
+
+def _parse_rating(text: str) -> float | None:
+    m = _RATING_PATTERN.search(text)
+    if not m:
+        return None
+    try:
+        val = float(m.group(1))
+        return val if 0.0 <= val <= 5.0 else None
+    except ValueError:
+        return None
+
+
+def _parse_reviews(text: str) -> int:
+    m = _REVIEW_PATTERN.search(text)
+    if not m:
+        return 0
+    try:
+        return int(m.group(1).replace(",", ""))
+    except ValueError:
+        return 0
+
+
+def _parse_manifest(text: str) -> int | None:
+    m = _MV_PATTERN.search(text)
+    return int(m.group(1)) if m else None
+
+
+def _parse_date(text: str) -> str | None:
+    for pat in _DATE_PATTERNS:
+        m = pat.search(text)
+        if m:
+            raw = m.group(1)
+            for fmt in ("%B %d, %Y", "%b %d, %Y", "%Y-%m-%d"):
+                try:
+                    return datetime.strptime(raw, fmt).strftime("%Y-%m-%d")
+                except ValueError:
+                    pass
+            return raw
+    return None
+
+
+def _is_valid_ext_name(name: str) -> bool:
+    """Reject navigation/UI text that isn't an extension name."""
+    noise = {
+        "extensions", "themes", "home", "featured", "top rated",
+        "new & updated", "sign in", "search", "more", "all", "",
+    }
+    return len(name) > 3 and name.lower() not in noise
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 3.  SCRAPER SERVICE
+# ─────────────────────────────────────────────────────────────────────────────
+
+class ExtensionScraperService:
+    """
+    Scrape the Chrome Web Store for each keyword.
+    Yields ScrapeProgress objects so the API can stream updates.
+    """
+
+    RESULTS_PER_KEYWORD = 5
+
+    async def scrape_all(
+        self,
+        keywords: list[str],
+    ) -> AsyncGenerator[ScrapeProgress | list[ExtensionResult], None]:
+        all_results: list[ExtensionResult] = []
+
+        for idx, keyword in enumerate(keywords):
+            results = await self._scrape_keyword(keyword)
+            all_results.extend(results)
+
+            progress = ScrapeProgress(
+                total_keywords=len(keywords),
+                completed=idx + 1,
+                current_keyword=keyword,
+                results_so_far=len(all_results),
+            )
+            yield progress
+
+        yield all_results
+
+    # ── per-keyword scrape ────────────────────────────────────────────────────
+
+    async def _scrape_keyword(self, keyword: str) -> list[ExtensionResult]:
+        try:
+            return await self._scrape_with_playwright(keyword)
+        except Exception as exc:
+            logger.warning("Playwright failed for '%s': %s – trying BS4", keyword, exc)
+            try:
+                return await self._scrape_with_bs4(keyword)
+            except Exception as exc2:
+                logger.error("BS4 also failed for '%s': %s", keyword, exc2)
+                return []
+
+    # ── Playwright path ────────────────────────────────────────────────────────
+
+    async def _scrape_with_playwright(self, keyword: str) -> list[ExtensionResult]:
+        try:
+            from playwright.async_api import async_playwright
+        except ImportError:
+            raise RuntimeError("Playwright not installed")
+
+        url = STORE_SEARCH.format(query=keyword.replace(" ", "+"))
+        results: list[ExtensionResult] = []
+
+        async with async_playwright() as p:
+            browser = await p.chromium.launch(headless=True)
+            page = await browser.new_page(
+                user_agent=(
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) "
+                    "Chrome/124.0.0.0 Safari/537.36"
+                )
+            )
+            try:
+                await page.goto(url, wait_until="domcontentloaded", timeout=20_000)
+                # Wait for extension cards to render
+                await page.wait_for_timeout(3000)
+                content = await page.content()
+            finally:
+                await browser.close()
+
+        results = self._parse_html(content, keyword)
+        return results[: self.RESULTS_PER_KEYWORD]
+
+    # ── BeautifulSoup fallback ─────────────────────────────────────────────────
+
+    async def _scrape_with_bs4(self, keyword: str) -> list[ExtensionResult]:
+        from bs4 import BeautifulSoup
+
+        url = STORE_SEARCH.format(query=keyword.replace(" ", "+"))
+        headers = {
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/124.0.0.0 Safari/537.36"
+            ),
+            "Accept-Language": "en-US,en;q=0.9",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        }
+        async with httpx.AsyncClient(timeout=20, headers=headers, follow_redirects=True) as client:
+            resp = await client.get(url)
+            resp.raise_for_status()
+            html = resp.text
+
+        results = self._parse_html(html, keyword)
+        return results[: self.RESULTS_PER_KEYWORD]
+
+    # ── HTML parser (shared between Playwright + BS4) ─────────────────────────
+
+    def _parse_html(self, html: str, keyword: str) -> list[ExtensionResult]:
+        from bs4 import BeautifulSoup
+
+        soup = BeautifulSoup(html, "html.parser")
+        results: list[ExtensionResult] = []
+        seen_urls: set[str] = set()
+
+        # ── Strategy 1: card-level containers ─────────────────────────────
+        # CWS wraps each result in a <div> that contains exactly one /detail/ link.
+        # We walk all elements that contain exactly one detail href and treat each
+        # as a card.  This captures both old and new store layouts.
+
+        # Collect all detail anchors first
+        detail_anchors = soup.find_all("a", href=re.compile(r"/detail/"))
+
+        for anchor in detail_anchors:
+            href = anchor.get("href", "")
+            if not href.startswith("http"):
+                href = "https://chromewebstore.google.com" + href
+
+            # Normalise: strip query/fragment
+            href = href.split("?")[0].split("#")[0]
+
+            if href in seen_urls:
+                continue
+            seen_urls.add(href)
+
+            # ── Walk UP to the card container ──────────────────────────────
+            # The card element is the smallest ancestor that contains rating/WAU text.
+            card_text = ""
+            node = anchor.parent
+            for _ in range(6):  # max 6 levels up
+                if node is None:
+                    break
+                t = node.get_text(" ", strip=True)
+                # A real card will have user count text
+                if _WAU_PATTERN.search(t) or _REVIEW_PATTERN.search(t) or _RATING_PATTERN.search(t):
+                    card_text = t
+                    break
+                node = node.parent
+
+            # If no card container found, fall back to anchor text
+            if not card_text:
+                card_text = anchor.get_text(" ", strip=True)
+
+            # ── Extract name ───────────────────────────────────────────────
+            # Try: aria-label on the anchor, then h2/h3 inside anchor, then first line
+            name = anchor.get("aria-label", "").strip()
+            if not name:
+                heading = anchor.find(["h2", "h3", "h4", "span"])
+                if heading:
+                    name = heading.get_text(strip=True)
+            if not name:
+                lines = [ln.strip() for ln in card_text.splitlines() if ln.strip()]
+                name = lines[0] if lines else "Unknown"
+
+            # Reject noise
+            if not _is_valid_ext_name(name):
+                continue
+
+            # Truncate unreasonably long names (nav blobs)
+            if len(name) > 120:
+                name = name[:120].rsplit(" ", 1)[0] + "…"
+
+            wau          = _parse_wau(card_text)
+            rating       = _parse_rating(card_text)
+            reviews      = _parse_reviews(card_text)
+            manifest     = _parse_manifest(card_text)
+            last_updated = _parse_date(card_text)
+
+            ext = ExtensionResult(
+                name=name,
+                url=href,
+                wau=wau,
+                rating=rating,
+                review_count=reviews,
+                manifest_version=manifest,
+                last_updated=last_updated,
+                keyword=keyword,
+            )
+            results.append(ext)
+
+            if len(results) >= self.RESULTS_PER_KEYWORD * 3:  # gather extra, trim later
+                break
+
+        # ── Strategy 2: JSON-LD / structured data embedded in <script> ────
+        if not results:
+            results.extend(self._parse_json_ld(soup, keyword))
+
+        # ── Strategy 3: meta / og tags (single-item pages) ────────────────
+        if not results:
+            results.extend(self._parse_meta(soup, keyword, html))
+
+        # Deduplicate by URL (keep insertion order)
+        seen: set[str] = set()
+        deduped: list[ExtensionResult] = []
+        for r in results:
+            if r.url not in seen:
+                seen.add(r.url)
+                deduped.append(r)
+
+        # Fallback placeholder so UI always shows something
+        if not deduped:
+            logger.warning("No extensions parsed for keyword '%s' – CWS may be JS-only for this query", keyword)
+            deduped.append(
+                ExtensionResult(
+                    name=f"[No results – try installing: playwright install chromium]",
+                    url=STORE_SEARCH.format(query=keyword.replace(" ", "+")),
+                    keyword=keyword,
+                )
+            )
+
+        return deduped
+
+    # ── JSON-LD parser ────────────────────────────────────────────────────────
+
+    def _parse_json_ld(self, soup, keyword: str) -> list[ExtensionResult]:
+        import json
+        results = []
+        for script in soup.find_all("script", type="application/ld+json"):
+            try:
+                data = json.loads(script.string or "")
+                items = data if isinstance(data, list) else [data]
+                for item in items:
+                    name = item.get("name", "")
+                    url  = item.get("url", "")
+                    if not name or "/detail/" not in url:
+                        continue
+                    rating_obj = item.get("aggregateRating", {})
+                    rating  = float(rating_obj.get("ratingValue", 0) or 0) or None
+                    reviews = int(rating_obj.get("ratingCount", 0) or 0)
+                    results.append(ExtensionResult(
+                        name=name, url=url,
+                        rating=rating, review_count=reviews,
+                        keyword=keyword,
+                    ))
+            except Exception:
+                pass
+        return results
+
+    # ── Meta-tag parser ───────────────────────────────────────────────────────
+
+    def _parse_meta(self, soup, keyword: str, html: str) -> list[ExtensionResult]:
+        """Last-resort: grab OG/meta title + description for single-extension pages."""
+        results = []
+        title_tag = soup.find("meta", property="og:title") or soup.find("title")
+        url_tag   = soup.find("meta", property="og:url")
+        if title_tag and url_tag:
+            name = title_tag.get("content", "") or title_tag.get_text(strip=True)
+            url  = url_tag.get("content", "")
+            if name and "/detail/" in url:
+                results.append(ExtensionResult(
+                    name=name, url=url, keyword=keyword,
+                ))
+        return results
+================= /home/ahmed/workspace/chrome_fetch/models.py =================
+from pydantic import BaseModel, Field
+from typing import Optional
+from datetime import date
+import math
+
+
+class ExtensionResult(BaseModel):
+    name: str
+    url: str
+    wau: int = 0                        # Weekly Active Users
+    rating: Optional[float] = None
+    review_count: int = 0
+    manifest_version: Optional[int] = None
+    last_updated: Optional[str] = None
+    keyword: str = ""
+
+    def estimate_monthly_traffic(self) -> dict:
+        return {
+            "worst_case": int(self.wau * 0.10),
+            "probable":   int(self.wau * 0.25),
+            "best_case":  int(self.wau * 0.50),
+        }
+
+    def goldmine_score(self) -> int:
+        score = 0
+
+        # ── WAU base (0-40 pts) ────────────────────────────────────────────
+        if self.wau > 0:
+            wau_score = min(40, int(math.log10(self.wau + 1) * 10))
+            score += wau_score
+
+        # ── Low Rating bonus (0-25 pts) ────────────────────────────────────
+        if self.rating is not None and self.wau > 1000:
+            if self.rating < 3.0:
+                score += 25
+            elif self.rating < 3.5:
+                score += 18
+            elif self.rating < 4.0:
+                score += 10
+            elif self.rating < 4.5:
+                score += 4
+
+        # ── Manifest V2 jackpot (+20 pts) ──────────────────────────────────
+        if self.manifest_version == 2:
+            score += 20
+
+        # ── Stale / Old update bonus (0-15 pts) ────────────────────────────
+        if self.last_updated:
+            try:
+                from datetime import datetime
+                # Parse formats like "2022-03-15" or "March 15, 2022"
+                for fmt in ("%Y-%m-%d", "%B %d, %Y", "%b %d, %Y"):
+                    try:
+                        updated_dt = datetime.strptime(self.last_updated, fmt).date()
+                        break
+                    except ValueError:
+                        updated_dt = None
+                if updated_dt:
+                    days_old = (date.today() - updated_dt).days
+                    if days_old > 730:    # 2+ years
+                        score += 15
+                    elif days_old > 365:
+                        score += 8
+                    elif days_old > 180:
+                        score += 3
+            except Exception:
+                pass
+
+        return min(100, score)
+
+
+class ScrapeRequest(BaseModel):
+    seed: Optional[str] = Field(default=None, description="Seed keyword; defaults to A-Z sweep")
+    max_keywords: int = Field(default=10, ge=1, le=50)
+
+
+class ScrapeProgress(BaseModel):
+    total_keywords: int
+    completed: int
+    current_keyword: str
+    results_so_far: int
+
+
+class ScrapeResponse(BaseModel):
+    keywords_processed: int
+    total_results: int
+    results: list[ExtensionResult]
+
+============= /home/ahmed/workspace/chrome_fetch/requirements.txt =============
+fastapi==0.104.1
+uvicorn==0.24.0
+httpx==0.27.0
+beautifulsoup4==4.14.2
+pydantic==2.12.5
+lxml>=5.0.0
+playwright>=1.44.0
+================== /home/ahmed/workspace/chrome_fetch/main.py ==================
+"""
+main.py  –  ChromeFetch FastAPI Backend
+-----------------------------------------
+Endpoints:
+  GET  /               → serves index.html
+  POST /api/scrape     → SSE stream of progress + final results
+  GET  /api/keywords   → quick keyword preview
+"""
+
+import json
+import logging
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.middleware.cors import CORSMiddleware
+
+from models import ScrapeRequest, ScrapeProgress, ExtensionResult
+from scraper import KeywordService, ExtensionScraperService
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("chromefetch")
+
+app = FastAPI(title="ChromeFetch", version="1.0.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+keyword_svc = KeywordService()
+scraper_svc = ExtensionScraperService()
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Static  – serve frontend
+# ─────────────────────────────────────────────────────────────────────────────
+
+@app.get("/", response_class=HTMLResponse)
+async def index():
+    html_path = Path(__file__).parent / "index.html"
+    return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# POST /api/scrape  – SSE stream
+# ─────────────────────────────────────────────────────────────────────────────
+
+@app.post("/api/scrape")
+async def scrape(request: ScrapeRequest):
+    """
+    Server-Sent Events stream.
+    Each event is a JSON object with a `type` field:
+      • type="progress"  – ScrapeProgress payload
+      • type="result"    – single ExtensionResult (enriched)
+      • type="done"      – summary {"total": N}
+      • type="error"     – {"message": "..."}
+    """
+
+    async def event_stream():
+        try:
+            # 1. Expand keywords
+            keywords = await keyword_svc.expand(
+                seed=request.seed,
+                max_keywords=request.max_keywords,
+            )
+            logger.info("Keywords: %s", keywords)
+
+            yield _sse({"type": "keywords", "data": keywords})
+
+            final_results: list[ExtensionResult] = []
+
+            # 2. Stream scrape progress
+            async for item in scraper_svc.scrape_all(keywords):
+                if isinstance(item, ScrapeProgress):
+                    yield _sse({
+                        "type": "progress",
+                        "data": item.model_dump(),
+                    })
+                elif isinstance(item, list):
+                    final_results = item
+
+            # 3. Emit enriched results
+            for ext in final_results:
+                payload = ext.model_dump()
+                payload["goldmine_score"] = ext.goldmine_score()
+                payload["monthly_traffic"] = ext.estimate_monthly_traffic()
+                yield _sse({"type": "result", "data": payload})
+
+            yield _sse({"type": "done", "data": {"total": len(final_results)}})
+
+        except Exception as exc:
+            logger.exception("Scrape error")
+            yield _sse({"type": "error", "data": {"message": str(exc)}})
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+def _sse(payload: dict) -> str:
+    return f"data: {json.dumps(payload)}\n\n"
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# GET /api/keywords  – preview only
+# ─────────────────────────────────────────────────────────────────────────────
+
+@app.get("/api/keywords")
+async def preview_keywords(seed: str | None = None, max_keywords: int = 10):
+    keywords = await keyword_svc.expand(seed=seed, max_keywords=max_keywords)
+    return {"keywords": keywords}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Dev runner
+# ─────────────────────────────────────────────────────────────────────────────
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+
+================== /home/ahmed/workspace/chrome_fetch/run.py ==================
+import socket
+import httpx
+import uvicorn
+
+APP = "main:app"
+PORT = 8000
+
+
+def get_local_ip():
+    """Get LAN IP (e.g. 192.168.x.x)"""
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+
+def get_public_ip():
+    """Get public IP (via external service)"""
+    try:
+        with httpx.Client(timeout=5) as client:
+            return client.get("https://api.ipify.org").text
+    except Exception:
+        return "Unavailable"
+
+
+if __name__ == "__main__":
+    local_ip = get_local_ip()
+    public_ip = get_public_ip()
+
+    print("\n🚀 ChromeFetch Server Starting...\n")
+    print(f"Local:    http://127.0.0.1:{PORT}")
+    print(f"Network:  http://{local_ip}:{PORT}")
+    print(f"Public:   http://{public_ip}:{PORT}")
+    print("\n(Use public IP only if port forwarding is enabled)\n")
+
+    uvicorn.run(APP, host="0.0.0.0", port=PORT, reload=True)
+================= /home/ahmed/workspace/chrome_fetch/README.md =================
+# ChromeFetch 🔍
+**Chrome Extension Intelligence Tool** — Find Goldmine opportunities in the Chrome Web Store.
+
+## Stack
+- **Backend**: FastAPI + Pydantic (MVVM service layer)
+- **Scraping**: Playwright (primary) → BeautifulSoup + httpx (fallback)
+- **Frontend**: Single-page dashboard — Tailwind CSS + vanilla JS (MVVM pattern)
+- **Streaming**: Server-Sent Events (SSE) for live progress
+
+---
+
+## Quick Start
+
+### 1. Install dependencies
+```bash
+pip install -r requirements.txt
+```
+
+### 2. Install Playwright browsers (one-time)
+```bash
+playwright install chromium
+```
+
+### 3. Run the server
+```bash
+python main.py
+# or
+uvicorn main:app --reload --port 8000
+```
+
+### 4. Open the dashboard
+```
+http://localhost:8000
+```
+
+---
+
+## Project Structure
+```
+chromefetch/
+├── main.py          # FastAPI app + SSE endpoint
+├── scraper.py       # KeywordService + ExtensionScraperService
+├── models.py        # Pydantic models + scoring logic
+├── index.html       # Single-page frontend dashboard
+└── requirements.txt
+```
+
+---
+
+## API
+
+### POST `/api/scrape`
+**Stream** of SSE events for a full scan.
+
+**Request body:**
+```json
+{
+  "seed": "productivity",   // optional — omit for A-Z sweep
+  "max_keywords": 10        // 1–50
+}
+```
+
+**SSE Event types:**
+| type | payload |
+|------|---------|
+| `keywords` | `["kw1", "kw2", ...]` |
+| `progress` | `{total_keywords, completed, current_keyword, results_so_far}` |
+| `result` | Enriched `ExtensionResult` + `goldmine_score` + `monthly_traffic` |
+| `done` | `{total: N}` |
+| `error` | `{message: "..."}` |
+
+### GET `/api/keywords?seed=X&max_keywords=N`
+Preview keyword expansion without scraping.
+
+---
+
+## Scoring Logic
+
+### Goldmine Score (0–100)
+| Factor | Points |
+|--------|--------|
+| High WAU (log scale) | 0–40 |
+| Low rating (<3.0) | +25 |
+| Low rating (3.0–3.5) | +18 |
+| **Manifest V2** | **+20 (Jackpot)** |
+| Stale (2+ years old) | +15 |
+| Stale (1–2 years) | +8 |
+
+### Monthly Traffic Estimate
+```
+worst_case  = WAU × 0.10
+probable    = WAU × 0.25
+best_case   = WAU × 0.50
+```
+
+---
+
+## Notes
+- The scraper respects rate limits via `asyncio`. For large sweeps (`max_keywords > 20`), consider adding delays.
+- Playwright requires a headless Chromium binary (`playwright install chromium`).
+- The Chrome Web Store uses heavy JS rendering; Playwright is strongly preferred over the BS4 fallback.
+
